@@ -3,7 +3,7 @@ from abc import ABC, abstractmethod
 class Conta(ABC):
 
 
-    def __init__(self, numero, saldo, agencia):
+    def __init__(self, numero, saldo, agencia=1):
         if saldo < 0:
             self.__saldo = 0
         else:    
@@ -74,8 +74,21 @@ class ContaCorrente(Conta):
             self.getSaldo = 0
         else:
             raise ValueError("Saldo insuficiente.")      
-      
-        
+    def cobrarTarifaMensal(self):
+        if self.validacao_saida(self._tarifaMensal):
+            self.getSaldo = self.getSaldo - self._tarifaMensal
+        else:
+            if self._limiteChequeEspecial >= self._tarifaMensal - self.getSaldo:
+                self._limiteChequeEspecial -= self._tarifaMensal - self.getSaldo 
+                self.getSaldo = 0
+            else:
+                raise ValueError("Saldo insuficiente.")
+    def cadastrarChavePix(self, chave):
+        if chave in self._chavesPix:
+            raise KeyError("Chave já existente")
+        else:
+            self._chavesPix.append(chave)        
+
     def tipo_conta(self):
         return "Corrente"
 

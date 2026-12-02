@@ -4,14 +4,20 @@ from contas import ContaCorrente, ContaPoupanca
 class ResumoBancario:
     def __init__(self, agencia):
         clientes = agencia.listar_clientes()
-        contas = agencia.listar_contas()
+        contas = []
+
+        for cliente in clientes:
+            for conta in clientes.get_contas():
+                contas.append(conta)
 
         self.quantidade_clientes = len(clientes)
         self.quantidade_contas = len(contas)
-        self.montante_total = agencia.montante()
+
+        self.montante_total = 0.0
 
         self.quantidade_corrente = 0
         self.quantidade_poupanca = 0
+
         self.montante_corrente = 0.0
         self.montante_poupanca = 0.0
 
@@ -20,22 +26,26 @@ class ResumoBancario:
         self.saldo_medio = 0.0
 
         for conta in contas:
+
+            saldo = conta.getSaldo
+
             if isinstance(conta, ContaCorrente):
                 self.quantidade_corrente += 1
-                self.montante_corrente += conta.saldo
+                self.montante_corrente += saldo
+
             elif isinstance(conta, ContaPoupanca):
                 self.quantidade_poupanca += 1
-                self.montante_poupanca += conta.saldo
+                self.montante_poupanca += saldo
 
         if len(contas) > 0:
-            self.menor_saldo = contas[0].saldo
-            self.maior_saldo = contas[0].saldo
+            self.menor_saldo = contas[0].getSaldo
+            self.maior_saldo = contas[0].getSaldo
 
             for conta in contas:
-                if conta.saldo < self.menor_saldo:
-                    self.menor_saldo = conta.saldo
+                if conta.getSaldo < self.menor_saldo:
+                    self.menor_saldo = conta.getSaldo
 
-                if conta.saldo > self.maior_saldo:
-                    self.maior_saldo = conta.saldo
+                if conta.getSaldo > self.maior_saldo:
+                    self.maior_saldo = conta.getSaldo
 
             self.saldo_medio = self.montante_total / len(contas)

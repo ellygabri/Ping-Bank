@@ -1,112 +1,200 @@
 import json
+import os
+import shutil
+import stat
+import tempfile
 
 from agencias import Agencia
 from clientes import Cliente
 from contas import ContaCorrente, ContaPoupanca
 
-ARQUIVO_DADOS = "ping_bank_dados.json"
+ARQUIVO_DADOS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dados_bancarios.json")
+
+TIPO_CORRENTE = "ContaCorrente"
+TIPO_POUPANCA = "ContaPoupanca"
 
 
-def carregar_dados():
-    
-    # Abre e carrega o conteúdo do arquivo JSON para um dicionário Python
-    arquivo = open(ARQUIVO_DADOS, "r", encoding="utf-8")
-    dados = json.load(arquivo)
-    arquivo.close()
+# JSON -> objetos (chamado UMA vez, quando o sistema inicia)
+def _ler_json(arquivo):
+    """Devolve a lista de agências do arquivo, ou None se ele não existe ou não pode ser lido."""
+    if not os.path.exists(arquivo):
+        return None
 
-    numero_agencia = "001"
-    nome_agencia = "Agência PING BANK"
-
-    if "agencia" in dados:
-        numero_agencia = dados["agencia"].get("numero", numero_agencia)
-        nome_agencia = dados["agencia"].get("nome", nome_agencia)
-
-    agencia = Agencia(numero_agencia, nome_agencia)
-
-    # Reconstrói os objetos Cliente a partir da lista no JSON e os adiciona à agência
-    for dados_cliente in dados.get("clientes", []):
-        cliente = Cliente(
-            dados_cliente["nome"],
-            dados_cliente["cpf"],
-            dados_cliente["contato"],
-            dados_cliente["endereco"],
-            dados_cliente["data_nascimento"],
-            dados_cliente["email"]
-        )
-        agencia.adicionar_cliente(cliente)
-
-    # Reconstrói as contas e as vincula ao cliente titular
-    for dados_conta in dados.get("contas", []):
-        cpf_cliente = dados_conta.get("cpf_cliente")
-        cliente = agencia.buscar_cliente(cpf_cliente)
-
-        # toda conta deve pertencer a um cliente já cadastrado
-        if cliente is None:
-            raise ValueError("Existe uma conta no JSON vinculada a um cliente inexistente.")
-
-        tipo_conta = dados_conta.get("tipo_conta")
-        saldo = dados_conta.get("saldo", 0.0)
-        num_conta = dados_conta.get("num_conta")
-
-        # Instancia a subclasse correspondente ao tipo de conta salvo
-        if tipo_conta == "Corrente" or tipo_conta == "corrente" or tipo_conta == 1:
-            limite = dados_conta.get("limite_cheque_especial", 200.0)
-            conta = ContaCorrente(saldo, num_conta, cliente, limite)
-            agencia.adicionar_conta(conta)
-
-        elif tipo_conta == "Poupança" or tipo_conta == "poupanca" or tipo_conta == 2:
-            taxa = dados_conta.get("taxa_rendimento", ContaPoupanca.TAXA_RENDIMENTO_PADRAO)
-            conta = ContaPoupanca(saldo, num_conta, cliente, taxa)
-            agencia.adicionar_conta(conta)
-
-    return agencia
+    try:
+        with open(arquivo, "r", encoding="utf-8") as f:
+            dados = json.load(f)
+        if not isinstance(dados, list):
+            raise ValueError("a raiz do arquivo deveria ser uma lista de agências")
+        return dados
+    except (json.JSONDecodeError, ValueError) as erro:
+        # Guarda uma cópia do arquivo ruim: o salvamento final vai sobrescrevê-lo
+        copia = arquivo + ".corrompido"
+        shutil.copy2(arquivo, copia)
+        print(f"Aviso: {arquivo} não pôde ser lido ({erro}). Cópia guardada em {copia}. Iniciando vazio.")
+        return None
 
 
-def salvar_dados(agencia):
-    
-    clientes = []
+def _criar_conta(dados_conta, agencia):
+    """Recria a ContaCorrente ou ContaPoupanca de um dicionário. Devolve None se o tipo é desconhecido."""
+    tipo = dados_conta.get("tipo")
+    numero = dados_conta["numero"]
+    saldo = dados_conta["saldo"]
 
-    # Converte cada objeto Cliente da agência em um dicionário
-    for cliente in agencia.listar_clientes():
-        clientes.append({
-            "nome": cliente.nome,
-            "cpf": cliente.cpf,
-            "contato": cliente.contato,
-            "endereco": cliente.endereco,
-            "data_nascimento": cliente.data_nascimento,
-            "email": cliente.email
-        })
+    if tipo == TIPO_POUPANCA:
+        taxa = dados_conta.get("taxaRendimento", ContaPoupanca.TAXA_RENDIMENTO_PADRAO)
+        conta = ContaPoupanca(numero, saldo, taxa)
 
-    contas = []
+    elif tipo == TIPO_CORRENTE:
+        conta = ContaCorrente(numero, saldo, dados_conta.get("tarifaMensal", 0.0))
+        # O construtor da ContaCorrente ainda não recebe estes dados
+        conta._limiteChequeEspecial = dados_conta.get("limiteChequeEspecial", conta._limiteChequeEspecial)
+        conta._chavesPix = list(dados_conta.get("chavesPix", []))
 
-    # Converte cada objeto Conta em um dicionário
-    for conta in agencia.listar_contas():
-        dados_conta = {
-            "num_conta": conta.num_conta,
-            "tipo_conta": conta.tipo_conta(),
-            "saldo": conta.saldo,
-            "cpf_cliente": conta.cliente.cpf
-        }
+    else:
+        return None
 
-        # Adiciona atributos específicos conforme a subclasse da conta
-        if isinstance(conta, ContaCorrente):
-            dados_conta["limite_cheque_especial"] = conta.limite_cheque_especial
-        elif isinstance(conta, ContaPoupanca):
-            dados_conta["taxa_rendimento"] = conta.taxa_rendimento
+    conta.agencia = agencia
+    conta.transacoes = list(dados_conta.get("transacoes", []))
+    return conta
 
-        contas.append(dados_conta)
 
-    # Estrutura o dicionário raiz que será exportado para o arquivo
+def carregar_dados(agencias=None, arquivo=None):
+    """Lê o JSON e recria todos os objetos: Agencia -> Cliente -> Conta.
+    Deve ser chamado só na inicialização. Retorna a lista de agências; se uma lista
+    for passada em `agencias`, ela é esvaziada e preenchida.
+    Arquivo ausente ou ilegível resulta em lista vazia (sem erro).
+    """
+    arquivo = arquivo or ARQUIVO_DADOS
+    resultado = agencias if agencias is not None else []
+    resultado.clear()
+
+    dados = _ler_json(arquivo)
+    if dados is None:
+        return resultado
+
+    for dados_agencia in dados:
+        agencia = Agencia(dados_agencia["numero"], dados_agencia.get("nome", ""), dados_agencia.get("endereco", ""))
+        agencia._registros_preservados = []
+
+        for dados_cliente in dados_agencia.get("clientes", []):
+            try:
+                cliente = Cliente(dados_cliente["nome"], dados_cliente["cpf"],
+                                  dados_cliente["telefone"], dados_cliente["email"])
+            except (KeyError, ValueError, TypeError, AttributeError) as erro:
+                print(f"Aviso: cliente ignorado na agência {agencia.numero} ({erro}); será mantido no arquivo.")
+                agencia._registros_preservados.append(dados_cliente)
+                continue
+
+            # TEMPORÁRIO: a Cliente ainda não cria a lista de contas no __init__
+            if not hasattr(cliente, "contas"):
+                cliente.contas = []
+            cliente._contas_preservadas = []
+
+            if not agencia.adicionar_cliente(cliente):
+                agencia._registros_preservados.append(dados_cliente)  # CPF repetido na agência
+                continue
+
+            for dados_conta in dados_cliente.get("contas", []):
+                try:
+                    conta = _criar_conta(dados_conta, agencia)
+                except (KeyError, ValueError, TypeError) as erro:
+                    print(f"Aviso: conta ignorada ({erro}); será mantida no arquivo.")
+                    conta = None
+
+                if conta is None:
+                    cliente._contas_preservadas.append(dados_conta)
+                else:
+                    cliente.adicionar_conta(conta)
+
+        resultado.append(agencia)
+
+    return resultado
+
+
+# objetos -> JSON (chamado UMA vez, quando o sistema encerra)
+def _formatar_cpf(cpf):
+    # O arquivo guarda o CPF como 000.000.000-00; o Cliente guarda só os números
+    if len(cpf) == 11 and cpf.isdigit():
+        return f"{cpf[:3]}.{cpf[3:6]}.{cpf[6:9]}-{cpf[9:]}"
+    return cpf
+
+
+def _conta_para_dict(conta, agencia):
     dados = {
-        "agencia": {
-            "numero": agencia.numero,
-            "nome": agencia.nome
-        },
-        "clientes": clientes,
-        "contas": contas
+        "tipo": type(conta).__name__,
+        "numero": conta.numero,
+        "saldo": round(conta.getSaldo, 2),
+        "agencia": agencia.numero,
     }
 
-    # Grava os dados formatados no arquivo JSON preservando acentuação
-    arquivo = open(ARQUIVO_DADOS, "w", encoding="utf-8")
-    json.dump(dados, arquivo, ensure_ascii=False, indent=4)
-    arquivo.close()
+    if isinstance(conta, ContaPoupanca):
+        dados["taxaRendimento"] = conta.taxa_rendimento
+
+    elif isinstance(conta, ContaCorrente):
+        dados["limiteChequeEspecial"] = getattr(conta, "_limiteChequeEspecial", 0.0)
+        dados["tarifaMensal"] = getattr(conta, "_tarifaMensal", 0.0)
+        dados["chavesPix"] = list(getattr(conta, "_chavesPix", []))
+
+    dados["transacoes"] = list(getattr(conta, "transacoes", []))
+    return dados
+
+
+def _cliente_para_dict(cliente, agencia):
+    contas = [_conta_para_dict(conta, agencia) for conta in getattr(cliente, "contas", [])]
+    contas.extend(getattr(cliente, "_contas_preservadas", []))
+
+    return {
+        "nome": cliente.nome,
+        "cpf": _formatar_cpf(cliente.cpf),
+        "telefone": cliente.telefone,
+        "email": cliente.email,
+        "contas": contas,
+    }
+
+
+def _agencia_para_dict(agencia):
+    clientes = [_cliente_para_dict(cliente, agencia) for cliente in agencia.listar_clientes()]
+    clientes.extend(getattr(agencia, "_registros_preservados", []))
+
+    return {
+        "numero": agencia.numero,
+        "nome": agencia.nome,
+        "endereco": agencia.endereco,
+        "clientes": clientes,
+    }
+
+
+def salvar_dados(agencias, arquivo=None):
+    """Converte os objetos em dicionários e grava o JSON. Deve ser chamado só ao encerrar.
+    `agencias` é a lista de agências. Se for uma Agencia só, apenas ela é atualizada
+    no arquivo e as demais agências já gravadas são preservadas.
+    """
+    arquivo = arquivo or ARQUIVO_DADOS
+
+    if isinstance(agencias, Agencia):
+        dados = list(_ler_json(arquivo) or [])
+        novo = _agencia_para_dict(agencias)
+
+        for i, existente in enumerate(dados):
+            if str(existente.get("numero")) == agencias.numero:
+                dados[i] = novo
+                break
+        else:
+            dados.append(novo)
+    else:
+        dados = [_agencia_para_dict(agencia) for agencia in agencias]
+
+    # Grava num arquivo temporário e troca: se der erro no meio, o JSON antigo continua intacto
+    pasta = os.path.dirname(os.path.abspath(arquivo))
+    permissao = stat.S_IMODE(os.stat(arquivo).st_mode) if os.path.exists(arquivo) else 0o644
+
+    fd, caminho_tmp = tempfile.mkstemp(dir=pasta, suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\r\n") as f:
+            json.dump(dados, f, indent=2, ensure_ascii=False)
+        os.chmod(caminho_tmp, permissao)
+        os.replace(caminho_tmp, arquivo)
+    except Exception:
+        if os.path.exists(caminho_tmp):
+            os.remove(caminho_tmp)
+        raise

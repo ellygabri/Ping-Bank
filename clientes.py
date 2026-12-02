@@ -10,12 +10,10 @@ def normalizar_cpf(cpf):
 
 #Classe responsável por representar um cliente do banco
 class Cliente:
-    def __init__(self, nome, cpf, contato, endereco, data_nascimento, email):
+    def __init__(self, nome, cpf, telefone, email):
         self.nome = nome
         self.cpf = normalizar_cpf(cpf)
-        self.contato = contato
-        self.endereco = endereco
-        self.data_nascimento = data_nascimento
+        self.telefone = telefone
         self.email = email
 
         #Não permite criar um cliente com CPF inválido
@@ -23,7 +21,7 @@ class Cliente:
             raise ValueError("CPF inválido.")
         
         #Garantindo que todos os dados obrigatórios tenham sido preenchidos
-        if (not self.nome.strip() or not self.contato.strip() or not self.endereco.strip() or not self.data_nascimento.strip() or not self.email.strip()):
+        if (not self.nome.strip() or not self.telefone.strip() or not self.email.strip()):
             raise ValueError("Todos os campos do cliente são obrigatórios.")
 
     #Método responsável por validar o CPF do cliente
@@ -94,7 +92,7 @@ class Cliente:
     #Método responsável por editar os dados do cliente
     #OBS: O CPF não pode ser alterado
     def editar_dado(self, campo, nova_info):
-        if campo not in("nome", "contato", "endereco", "data_nascimento", "email"):
+        if campo not in("nome", "telefone", "email"):
             return -2
         if not isinstance(nova_info, str) or nova_info.strip() == "":
             return 0
@@ -103,13 +101,44 @@ class Cliente:
 
         if campo == "nome":
             self.nome = nova_info
-        elif campo == "contato":
-            self.contato = nova_info
-        elif campo == "endereco":
-            self.endereco = nova_info
-        elif campo == "data_nascimento":
-            self.data_nascimento = nova_info
+        elif campo == "telefone":
+            self.telefone = nova_info
         elif campo == "email":
             self.email = nova_info
         
         return 1
+
+    #Método responsável por atualizar os dados cadastrais do cliente
+    def atualizar_cadastro(self, nome, telefone, email):
+        if not nome.strip() or not telefone.strip() or not email.strip():
+            raise ValueError("As informações não podem ser vazias.")
+        self.editar_dado("nome", nome)
+        self.editar_dado("telefone", telefone)
+        self.editar_dado("email", email)
+
+    #Adiciona uma conta à lista de contas do cliente
+    def adicionar_conta(self, conta):
+        if conta not in self.contas:
+            self.contas.append(conta)
+            return True
+        return False
+
+    #Remove uma conta do cliente a partir do número da conta
+    def remover_conta(self, numero_conta):
+        conta_remover = None
+
+        for conta in self.contas:
+            if str(conta.numero) == str(numero_conta):
+                conta_remover = conta
+        
+        if conta_remover is None:
+            return False
+        
+        self.contas.remove(conta_remover)
+
+        return True
+
+    #Retorna as contas pertencentes ao cliente
+    def get_contas(self):
+        return self.contas
+    

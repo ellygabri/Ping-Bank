@@ -3,8 +3,12 @@
 {% block conteudo %}
 <section class="titulo-pagina">
     <h2>Agência</h2>
-    <p>Informações da agência única do PING BANK.</p>
+    <p>Agência em uso pelo sistema. Todas as telas trabalham com ela.</p>
 </section>
+
+{% if mensagem %}
+<div class="mensagem">{{ mensagem }}</div>
+{% endif %}
 
 <section class="cards-dashboard">
     <div class="card">
@@ -30,6 +34,47 @@
 
 <section class="secao-informacoes">
     <h2>{{ agencia.nome }}</h2>
-    <p>Esta é a única agência utilizada pelo sistema na Etapa 5.</p>
+    <p><strong>Endereço:</strong> {{ agencia.endereco if agencia.endereco else "não informado" }}</p>
 </section>
+
+{% if agencias|length > 1 %}
+<section class="secao-informacoes">
+    <h2>Trocar de agência</h2>
+
+    <div class="tabela-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>Número</th>
+                    <th>Nome</th>
+                    <th>Endereço</th>
+                    <th>Clientes</th>
+                    <th></th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for ag in agencias %}
+                <tr>
+                    <td>{{ ag.numero }}</td>
+                    <td>{{ ag.nome }}</td>
+                    <td>{{ ag.endereco }}</td>
+                    <td>{{ ag.listar_clientes()|length }}</td>
+                    <td>
+                        {% if ag.numero == agencia.numero %}
+                        Em uso
+                        {% else %}
+                        <form method="post" action="{{ url_for('selecionar_agencia_w') }}">
+                            <input type="hidden" name="num_agencia" value="{{ ag.numero }}">
+                            <button type="submit" class="botao botao-secundario">Usar</button>
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
 {% endblock %}

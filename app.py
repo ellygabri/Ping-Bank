@@ -1,11 +1,38 @@
+import atexit
+
 from flask import Flask, render_template, request, redirect, url_for
 from dados import carregar_dados, salvar_dados
 from relatorio import ResumoBancario
-from clientes import Cliente
-from agencias import cadastrar_agencia, procurar_agencia, listar_agencias
+from clientes import Cliente, normalizar_cpf
+from agencias import Agencia, encontrar_agencia
 from contas import ContaCorrente, ContaPoupanca
 
 app = Flask(__name__)
+
+# Estado do banco em memória. O JSON é lido UMA vez, em iniciar_sistema(), e gravado
+# UMA vez, quando o programa encerra. As rotas só trabalham com estes objetos.
+agencias = []   # todas as agências do arquivo
+agencia = None  # agência ativa: é com ela que as telas trabalham
+
+
+def iniciar_sistema(numero_agencia = None, arquivo = None, registrar_saida = True):
+    global agencia
+
+    carregar_dados(agencias, arquivo)
+
+    # Sem arquivo (ou arquivo vazio) o sistema começa com uma agência em branco
+    if len(agencias) == 0:
+        agencias.append(Agencia("0001", "Agência PING BANK"))
+
+    agencia = None
+    if numero_agencia:
+        agencia = encontrar_agencia(agencias, numero_agencia)
+    if agencia is None:
+        agencia = agencias[0]
+
+    if registrar_saida:
+        atexit.register(salvar_dados, agencias, arquivo)
+
 
 #Página inicial
 @app.route("/")
@@ -181,17 +208,36 @@ def excluir_cliente_w(cpf):
 
     return redirect(url_for("pagina_clientes", mensagem=mensagem))
 
-#  Agência única
-
+# Página da agência ativa (e troca de agência)
 @app.route("/agencia")
 def pagina_agencia():
+    lista_agencias = sorted(agencias, key = lambda ag: ag.numero)
+    mensagem = request.args.get("mensagem", "")
+
     return render_template(
-        "agencia.html",
-        agencia=agencia,
-        quantidade_clientes=len(agencia.listar_clientes()),
-        quantidade_contas=agencia.quantidade_contas(),
-        montante=agencia.montante()
+        "agencias.html",
+        agencia = agencia,
+        agencias = lista_agencias,
+        quantidade_clientes = len(agencia.listar_clientes()),
+        quantidade_contas = agencia.quantidade_contas(),
+        montante = agencia.montante(),
+        mensagem = mensagem
     )
+
+# Seleciona qual agência o sistema vai usar
+@app.route("/agencia/selecionar", methods = ["POST"])
+def selecionar_agencia_w():
+    global agencia
+
+    escolhida = encontrar_agencia(agencias, request.form["num_agencia"])
+
+    if escolhida is None:
+        mensagem = "Agência não encontrada."
+    else:
+        agencia = escolhida
+        mensagem = f"Agência {escolhida.numero} selecionada."
+
+    return redirect(url_for("pagina_agencia", mensagem = mensagem))
 
 
 
@@ -407,33 +453,62 @@ def transferencia_w():
         mensagem = "Transferência realizada com sucesso."
     return render_template("transferencia.html", mensagem = mensagem)
 
-#Página para aplicar rendimento da poupança
-@app.route("/operacoes/poupanca", methods=["GET", "POST"])
+#Página da poupança: rendimento, projeção de rendimento e resgate total
+@app.route("/operacoes/poupanca", methods = ["GET", "POST"])
 def poupanca_w():
     mensagem = ""
-    novo_saldo = None
+    resultado = None
 
     if request.method == "POST":
-        num_conta = request.form["num_conta"]
-        cpf = request.form["cpf"]
+        num_conta = request.form["num_conta"].strip()
+        cpf = request.form["cpf"].strip()
+        acao = request.form.get("acao", "rendimento")
+
+        try:
+            meses = int(request.form.get("meses_decorridos", ""))
+        except ValueError:
+            meses = 0
+
         conta = agencia.buscar_conta(num_conta)
+        titular = agencia.buscar_cliente_da_conta(num_conta)
 
         if conta is None:
             mensagem = "Conta não encontrada."
-        elif cliente_autorizado(conta, cpf) == False:
+        elif titular.cpf != normalizar_cpf(cpf):
             mensagem = "CPF não autorizado."
-        elif isinstance(conta, ContaPoupanca) == False:
+        elif not isinstance(conta, ContaPoupanca):
             mensagem = "A conta informada não é poupança."
         else:
             try:
-                meses_decorridos = int(request.form["meses_decorridos"])
-                conta.aplicar_rendimento(meses_decorridos)
-                novo_saldo = conta.saldo
-                mensagem = "Rendimento aplicado com sucesso."
+                if acao == "resgate":
+                    valor = conta.resgate_total()
+                    mensagem = "Resgate total realizado."
+                elif acao == "projecao":
+                    valor = conta.consultar_projecao_rendimento(meses)
+                    mensagem = "Projeção calculada (o saldo não foi alterado)."
+                else:
+                    valor = conta.aplicar_rendimento(meses)
+                    mensagem = "Rendimento aplicado com sucesso."
+
+                resultado = {"acao": acao, "valor": f"{valor:.2f}", "saldo": f"{conta.getSaldo:.2f}"}
             except ValueError as erro:
                 mensagem = str(erro)
 
-    return render_template("poupanca.html", mensagem=mensagem, novo_saldo=novo_saldo)
+    # Poupanças da agência ativa, para o usuário saber quais contas existem
+    contas_poupanca = []
+    for cliente in agencia.listar_clientes():
+        for conta in agencia.listar_contas_cliente(cliente.cpf):
+            if isinstance(conta, ContaPoupanca):
+                contas_poupanca.append({
+                    "numero": conta.numero,
+                    "titular": cliente.nome,
+                    "cpf": cliente.cpf,
+                    "saldo": f"{conta.getSaldo:.2f}",
+                    "taxa": f"{conta.taxa_rendimento * 100:.2f}"
+                })
+    contas_poupanca.sort(key = lambda c: (c["titular"].lower(), c["numero"]))
+
+    return render_template("poupanca.html", agencia = agencia, mensagem = mensagem, resultado = resultado, contas_poupanca = contas_poupanca)
 
 
 @app.route("/relatorios")

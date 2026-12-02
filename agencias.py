@@ -1,17 +1,34 @@
 from clientes import normalizar_cpf
 
 
+def _contas_do_cliente(cliente):
+    return getattr(cliente, "contas", [])
+
+
 class Agencia:
-    def __init__(self, numero, nome=""):
-        self.numero = str(numero)
+
+    def __init__(self, numero, nome="", endereco=""):
+        self.numero = str(numero).strip()
         self.nome = nome.strip()
+        self.endereco = endereco.strip()
         self.clientes = []
-        self.contas = []
 
     def __str__(self):
         return f"Agência {self.numero} - {self.nome}"
 
-    def adicionar_cliente(self, cliente):
+    # Clientes
+    def adicionar_cliente(self, cliente, cadastro=None):
+    
+        if isinstance(cliente, str):
+            cpf = normalizar_cpf(cliente)
+            cliente = None
+            for candidato in (cadastro or []):
+                if candidato.cpf == cpf:
+                    cliente = candidato
+                    break
+            if cliente is None:
+                raise ValueError("Cliente não encontrado para o CPF informado.")
+
         if self.buscar_cliente(cliente.cpf) is not None:
             return False
 
@@ -19,36 +36,20 @@ class Agencia:
         return True
 
     def remover_cliente(self, cpf):
+        # 1: não encontrado | 0: ainda tem conta | 1: removido
         cliente = self.buscar_cliente(cpf)
 
         if cliente is None:
             return -1
 
-        for conta in self.contas:
-            if conta.cliente == cliente:
-                return 0
+        if len(_contas_do_cliente(cliente)) > 0:
+            return 0
 
         self.clientes.remove(cliente)
         return 1
 
-    def adicionar_conta(self, conta):
-        if self.buscar_conta(conta.num_conta) is not None:
-            return False
-
-        self.contas.append(conta)
-        return True
-
-    def remover_conta(self, numero_conta):
-        conta = self.buscar_conta(numero_conta)
-
-        if conta is None:
-            return False
-
-        self.contas.remove(conta)
-        return True
-
     def buscar_cliente(self, cpf):
-        cpf = normalizar_cpf(cpf)
+        cpf = normalizar_cpf(str(cpf).strip())
 
         for cliente in self.clientes:
             if cliente.cpf == cpf:
@@ -56,49 +57,57 @@ class Agencia:
 
         return None
 
+    def listar_clientes(self):
+        return self.clientes
+
+    #  Contas (sempre através dos clientes) 
+    @property
+    def contas(self):
+        todas = []
+
+        for cliente in self.clientes:
+            todas.extend(_contas_do_cliente(cliente))
+
+        return tuple(todas)
+
+    def listar_contas(self):
+        return list(self.contas)
+
     def buscar_conta(self, numero_conta):
+        numero_conta = str(numero_conta).strip()
+
         for conta in self.contas:
-            if str(conta.num_conta) == str(numero_conta).strip():
+            if str(conta.numero) == numero_conta:
                 return conta
 
         return None
 
-    def listar_clientes(self):
-        return self.clientes
+    def buscar_cliente_da_conta(self, numero_conta):
+        numero_conta = str(numero_conta).strip()
 
-    def listar_contas(self):
-        return self.contas
+        for cliente in self.clientes:
+            for conta in _contas_do_cliente(cliente):
+                if str(conta.numero) == numero_conta:
+                    return cliente
+
+        return None
 
     def listar_contas_cliente(self, cpf):
         cliente = self.buscar_cliente(cpf)
-        contas_cliente = []
 
         if cliente is None:
-            return contas_cliente
+            return []
 
-        for conta in self.contas:
-            if conta.cliente == cliente:
-                contas_cliente.append(conta)
-
-        return contas_cliente
+        return list(_contas_do_cliente(cliente))
 
     def listar_contas_positivas(self):
         contas_positivas = []
 
         for conta in self.contas:
-            if conta.saldo > 0:
+            if conta.getSaldo > 0:
                 contas_positivas.append(conta)
 
         return contas_positivas
-
-    def proximo_numero_conta(self):
-        maior_numero = 0
-
-        for conta in self.contas:
-            if conta.num_conta > maior_numero:
-                maior_numero = conta.num_conta
-
-        return maior_numero + 1
 
     def quantidade_contas(self):
         return len(self.contas)
@@ -107,6 +116,45 @@ class Agencia:
         total = 0.0
 
         for conta in self.contas:
-            total += conta.saldo
+            total += conta.getSaldo
 
         return total
+
+    def proximo_numero_conta(self, agencias=None):
+        return proximo_numero_conta(agencias if agencias is not None else [self])
+
+    #  Nomes do diagrama) 
+    adicionarCliente = adicionar_cliente
+    getClientes = listar_clientes
+    get_clientes = listar_clientes
+    listar_contas_clientes = listar_contas_cliente 
+
+
+#  Funções de apoio 
+def encontrar_agencia(agencias, numero):
+    # Procura uma Agencia dentro de uma lista de agências
+    numero = str(numero).strip()
+
+    for agencia in agencias:
+        if agencia.numero == numero:
+            return agencia
+
+    return None
+
+
+def proximo_numero_conta(agencias):
+
+    maior_base = 10000
+
+    for agencia in agencias:
+        for conta in agencia.contas:
+            try:
+                base = int(str(conta.numero).split("-")[0])
+            except ValueError:
+                continue
+
+            if base > maior_base:
+                maior_base = base
+
+    base = maior_base + 1
+    return f"{base}-{base % 9}"

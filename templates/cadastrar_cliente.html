@@ -58,45 +58,14 @@
 
         <div class="grupo-formulario">
 
-            <label for="contato">
-                Contato
+            <label for="telefone">
+                Telefone
             </label>
 
             <input
                 type="text"
-                id="contato"
-                name="contato"
-                required
-            >
-
-        </div>
-
-        <div class="grupo-formulario">
-
-            <label for="endereco">
-                Endereço
-            </label>
-
-            <input
-                type="text"
-                id="endereco"
-                name="endereco"
-                required
-            >
-
-        </div>
-
-        <div class="grupo-formulario">
-
-            <label for="data_nascimento">
-                Data de nascimento
-            </label>
-
-            <input
-                type="text"
-                id="data_nascimento"
-                name="data_nascimento"
-                placeholder="dd/mm/aaaa"
+                id="telefone"
+                name="telefone"
                 required
             >
 
@@ -117,20 +86,18 @@
 
         </div>
 
-
         <div class="acoes-formulario">
 
-            <button
-                type="submit" class="botao">
-
+            <button type="submit" class="botao">
                 Cadastrar
             </button>
 
-            <a
-                href="{{ url_for('pagina_clientes') }}" class="botao botao-secundario">
+            <a href="{{ url_for('pagina_clientes') }}" class="botao botao-secundario">
                 Voltar
             </a>
+
         </div>
+
     </form>
 
 </section>

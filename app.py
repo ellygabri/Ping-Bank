@@ -1,6 +1,6 @@
 from flask import Flask, render_template, request, redirect, url_for
 from dados import carregar_dados, salvar_dados
-from relatorio import resumo_bancario, montante_agencia, quantidade_contas_agencia
+from relatorio import ResumoBancario
 from clientes import Cliente
 from agencias import cadastrar_agencia, procurar_agencia, listar_agencias
 from contas import ContaCorrente, ContaPoupanca
@@ -19,11 +19,16 @@ def inicio():
 def dashboard():
 
     clientes = agencia.listar_clientes()
-    contas = agencia.listar_contas()
+    contas = []
+
+    for cliente in clientes:
+        for conta in cliente.get_contas():
+            conta.append(conta)
 
     quantidade_clientes = len(clientes)
-    quantidade_contas = agencia.quantidade_contas()
-    montante_total = agencia.montante()
+    quantidade_contas = len(contas)
+
+    montante_total = 0.0
 
     quantidade_corrente = 0
     quantidade_poupanca = 0
@@ -37,26 +42,29 @@ def dashboard():
 
     for conta in contas:
 
+        saldo = conta.getSaldo
+        montante_total += saldo
+
         if isinstance(conta, ContaCorrente):
             quantidade_corrente += 1
-            montante_corrente += conta.saldo
+            montante_corrente += saldo
 
         elif isinstance(conta, ContaPoupanca):
             quantidade_poupanca += 1
-            montante_poupanca += conta.saldo
+            montante_poupanca += saldo
 
     if len(contas) > 0:
 
-        maior_saldo = contas[0].saldo
-        menor_saldo = contas[0].saldo
+        maior_saldo = contas[0].getSaldo
+        menor_saldo = contas[0].getSaldo
 
         for conta in contas:
 
-            if conta.saldo > maior_saldo:
-                maior_saldo = conta.saldo
+            if conta.getSaldo > maior_saldo:
+                maior_saldo = conta.getSaldo
 
-            if conta.saldo < menor_saldo:
-                menor_saldo = conta.saldo
+            if conta.getSaldo < menor_saldo:
+                menor_saldo = conta.getSaldo
 
         saldo_medio = montante_total / len(contas)
 
@@ -94,13 +102,11 @@ def cadastrar_cliente_w():
 
         nome = request.form["nome"]
         cpf = request.form["cpf"]
-        contato = request.form["contato"]
-        endereco = request.form["endereco"]
-        data_nascimento = request.form["data_nascimento"]
+        telefone = request.form["telefone"]
         email = request.form["email"]
 
         try:
-            cliente = Cliente(nome,cpf, contato, endereco, data_nascimento,email)
+            cliente = Cliente(nome, cpf, telefone, email)
 
             resultado = agencia.adicionar_cliente(cliente)
 
@@ -147,22 +153,15 @@ def editar_cliente_w(cpf):
     if request.method == "POST":
 
         nome = request.form["nome"]
-        contato = request.form["contato"]
-        endereco = request.form["endereco"]
-        data_nascimento = request.form["data_nascimento"]
+        telefone = request.form["telefone"]
         email = request.form["email"]
 
-        if (nome.strip() == "" or contato.strip() == "" or endereco.strip() == "" or data_nascimento.strip() == "" or email.strip() == ""):
-            mensagem = "As informações não podem ser vazias."
-
-        else:
-            cliente.editar_dado("nome", nome)
-            cliente.editar_dado("contato", contato)
-            cliente.editar_dado("endereco", endereco)
-            cliente.editar_dado("data_nascimento", data_nascimento)
-            cliente.editar_dado("email", email)
-
+        try:
+            cliente.atualizar_cadastro(nome, telefone, email)
+            
             return redirect(url_for("pagina_clientes", mensagem="Cliente alterado com sucesso."))
+        except ValueError as erro:
+            mensagem = str(erro)
 
     return render_template("editar_cliente.html", cliente=cliente, mensagem=mensagem)
 
@@ -174,23 +173,11 @@ def excluir_cliente_w(cpf):
 
     if cliente is None:
         mensagem = "Cliente não encontrado."
-
+    elif len(cliente.get_contas()) > 0:
+        mensagem = "O cliente ainda possui uma conta."
     else:
-        possui_conta = False
-
-        for conta in agencia.contas:
-
-            if conta.cliente == cliente:
-                possui_conta = True
-
-        if possui_conta == True:
-
-            mensagem = "O cliente ainda possui uma conta."
-
-        else:
-            agencia.clientes.remove(cliente)
-
-            mensagem = "Cliente excluído com sucesso."
+        agencia.clientes.remove(cliente)
+        mensagem = "Cliente excluído com sucesso."
 
     return redirect(url_for("pagina_clientes", mensagem=mensagem))
 
@@ -452,6 +439,7 @@ def poupanca_w():
 @app.route("/relatorios")
 
 def pagina_relatorios():
+    
     return render_template("relatorios.html")
 
 @app.route("/relatorios/banco")

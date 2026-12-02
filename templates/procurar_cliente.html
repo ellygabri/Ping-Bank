@@ -68,18 +68,8 @@
         </p>
 
         <p>
-            <strong>Contato:</strong>
-            {{ cliente.contato }}
-        </p>
-
-        <p>
-            <strong>Endereço:</strong>
-            {{ cliente.endereco }}
-        </p>
-
-        <p>
-            <strong>Data de nascimento:</strong>
-            {{ cliente.data_nascimento }}
+            <strong>Telefone:</strong>
+            {{ cliente.telefone }}
         </p>
 
         <p>
@@ -87,10 +77,18 @@
             {{ cliente.email }}
         </p>
 
+        <p>
+            <strong>Quantidade de contas:</strong>
+            {{ cliente.get_contas() | length }}
+        </p>
 
-        <a href="{{ url_for('editar_cliente_w', cpf=cliente.cpf) }}" class="botao">
+        <a
+            href="{{ url_for('editar_cliente_w', cpf=cliente.cpf) }}"
+            class="botao"
+        >
             Editar cliente
         </a>
+
     </section>
 
 {% endif %}

@@ -15,6 +15,7 @@ class Cliente:
         self.cpf = normalizar_cpf(cpf)
         self.telefone = telefone
         self.email = email
+        self.contas = []
 
         #Não permite criar um cliente com CPF inválido
         if not self.validar_cpf():
@@ -88,40 +89,24 @@ class Cliente:
             return False
 
         return True
-        
+
+    #Adiciona uma conta à lista de contas do cliente e garante que duas contas não possuam o mesmo número
+    def adicionar_conta(self, conta):
+        for conta_cadastrada in self.contas:
+            if conta_cadastrada.numero == conta.numero:
+                return False
+            self.contas.append(conta)
+            
+            return True
+    
     #Método responsável por editar os dados do cliente
     #OBS: O CPF não pode ser alterado
-    def editar_dado(self, campo, nova_info):
-        if campo not in("nome", "telefone", "email"):
-            return -2
-        if not isinstance(nova_info, str) or nova_info.strip() == "":
-            return 0
-        
-        nova_info = nova_info.strip()
-
-        if campo == "nome":
-            self.nome = nova_info
-        elif campo == "telefone":
-            self.telefone = nova_info
-        elif campo == "email":
-            self.email = nova_info
-        
-        return 1
-
-    #Método responsável por atualizar os dados cadastrais do cliente
     def atualizar_cadastro(self, nome, telefone, email):
         if not nome.strip() or not telefone.strip() or not email.strip():
             raise ValueError("As informações não podem ser vazias.")
-        self.editar_dado("nome", nome)
-        self.editar_dado("telefone", telefone)
-        self.editar_dado("email", email)
-
-    #Adiciona uma conta à lista de contas do cliente
-    def adicionar_conta(self, conta):
-        if conta not in self.contas:
-            self.contas.append(conta)
-            return True
-        return False
+        self.nome = nome.strip()
+        self.telefone = telefone.strip()
+        self.email = email.strip()
 
     #Remove uma conta do cliente a partir do número da conta
     def remover_conta(self, numero_conta):

@@ -85,9 +85,6 @@ def carregar_dados(agencias=None, arquivo=None):
                 agencia._registros_preservados.append(dados_cliente)
                 continue
 
-            # TEMPORÁRIO: a Cliente ainda não cria a lista de contas no __init__
-            if not hasattr(cliente, "contas"):
-                cliente.contas = []
             cliente._contas_preservadas = []
 
             if not agencia.adicionar_cliente(cliente):
@@ -175,12 +172,16 @@ def salvar_dados(agencias, arquivo=None):
         dados = list(_ler_json(arquivo) or [])
         novo = _agencia_para_dict(agencias)
 
+        encontrada = False
+
         for i, existente in enumerate(dados):
-            if str(existente.get("numero")) == agencias.numero:
-                dados[i] = novo
-                break
-        else:
+            if not encontrada and str(existente.get("numero")) == agencias.numero:
+                dados[1] = novo
+                encontrada = True
+                
+        if not encontrada:
             dados.append(novo)
+        
     else:
         dados = [_agencia_para_dict(agencia) for agencia in agencias]
 

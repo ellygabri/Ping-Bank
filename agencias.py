@@ -2,7 +2,7 @@ from clientes import normalizar_cpf
 
 
 def _contas_do_cliente(cliente):
-    return getattr(cliente, "contas", [])
+    return cliente.get_contas()
 
 
 class Agencia:
@@ -22,10 +22,11 @@ class Agencia:
         if isinstance(cliente, str):
             cpf = normalizar_cpf(cliente)
             cliente = None
+
             for candidato in (cadastro or []):
-                if candidato.cpf == cpf:
+                if cliente is None and candidato.cpf = cpf:
                     cliente = candidato
-                    break
+
             if cliente is None:
                 raise ValueError("Cliente não encontrado para o CPF informado.")
 
@@ -36,7 +37,7 @@ class Agencia:
         return True
 
     def remover_cliente(self, cpf):
-        # 1: não encontrado | 0: ainda tem conta | 1: removido
+        # -1: não encontrado | 0: ainda tem conta | 1: removido
         cliente = self.buscar_cliente(cpf)
 
         if cliente is None:

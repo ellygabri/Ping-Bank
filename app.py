@@ -50,7 +50,7 @@ def dashboard():
 
     for cliente in clientes:
         for conta in cliente.get_contas():
-            conta.append(conta)
+            contas.append(conta)
 
     quantidade_clientes = len(clientes)
     quantidade_contas = len(contas)
@@ -196,16 +196,15 @@ def editar_cliente_w(cpf):
 @app.route("/clientes/excluir/<cpf>", methods=["POST"])
 def excluir_cliente_w(cpf):
 
-    cliente = agencia.buscar_cliente(cpf)
+    resultado = agencia.remover_cliente(cpf)
 
-    if cliente is None:
+    if resultado == -1:
         mensagem = "Cliente não encontrado."
-    elif len(cliente.get_contas()) > 0:
-        mensagem = "O cliente ainda possui uma conta."
+    elif resultado == 0:
+        mensagem = " O cliente ainda possui uma conta."
     else:
-        agencia.clientes.remove(cliente)
         mensagem = "Cliente excluído com sucesso."
-
+    
     return redirect(url_for("pagina_clientes", mensagem=mensagem))
 
 # Página da agência ativa (e troca de agência)
@@ -474,7 +473,7 @@ def poupanca_w():
 
         if conta is None:
             mensagem = "Conta não encontrada."
-        elif titular.cpf != normalizar_cpf(cpf):
+        elif titular is None or titular.cpf != normalizar_cpf(cpf):
             mensagem = "CPF não autorizado."
         elif not isinstance(conta, ContaPoupanca):
             mensagem = "A conta informada não é poupança."
@@ -509,7 +508,6 @@ def poupanca_w():
     contas_poupanca.sort(key = lambda c: (c["titular"].lower(), c["numero"]))
 
     return render_template("poupanca.html", agencia = agencia, mensagem = mensagem, resultado = resultado, contas_poupanca = contas_poupanca)
-
 
 @app.route("/relatorios")
 

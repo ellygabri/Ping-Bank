@@ -7,7 +7,7 @@ class ResumoBancario:
         contas = []
 
         for cliente in clientes:
-            for conta in clientes.get_contas():
+            for conta in cliente.get_contas():
                 contas.append(conta)
 
         self.quantidade_clientes = len(clientes)
@@ -28,6 +28,7 @@ class ResumoBancario:
         for conta in contas:
 
             saldo = conta.getSaldo
+            self.montante_total += saldo
 
             if isinstance(conta, ContaCorrente):
                 self.quantidade_corrente += 1

@@ -6,6 +6,8 @@ from relatorio import ResumoBancario
 from clientes import Cliente, normalizar_cpf
 from agencias import Agencia, encontrar_agencia
 from contas import ContaCorrente, ContaPoupanca
+import signal
+import sys
 
 app = Flask(__name__)
 
@@ -565,3 +567,19 @@ def relatorio_banco_w():
 
     return render_template("relatorio_banco.html", resumo=resumo)
 
+# Encerra o processo normalmente para permitir o salvamento dos dados.
+def encerrar(sinal, quadro):
+    sys.exit(0)
+
+
+# Inicializa o banco e executa o servidor Flask.
+def executar_sistema():
+    iniciar_sistema()
+
+    signal.signal(signal.SIGTERM, encerrar)
+
+    app.run(debug=True, use_reloader=False)
+
+
+if __name__ == "__main__":
+    executar_sistema()

@@ -565,14 +565,3 @@ def relatorio_banco_w():
 
     return render_template("relatorio_banco.html", resumo=resumo)
 
-# Formata valores monetários no padrão brasileiro
-@app.template_filter("moeda")
-def formatar_moeda(valor):
-
-valor_formatado = f"{valor:,.2f}"
-
-valor_formatado = valor_formatado.replace(",", "X")
-valor_formatado = valor_formatado.replace(".", ",")
-valor_formatado = valor_formatado.replace("X", ".")
-
-return f"R$ {valor_formatado}"

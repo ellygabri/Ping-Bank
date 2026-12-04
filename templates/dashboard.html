@@ -2,94 +2,111 @@
 
 {% block conteudo %}
 
-<section class = "titulo-pagina">
+<section class="titulo-pagina">
 
-    <h2> Dashboard Financeiro </h2>
+    <h2>Dashboard Financeiro</h2>
 
     <p>
+
         Visão geral das informações financeiras do PING BANK
+
     </p>
 
 </section>
 
-<section class = "cards-dashboard">
+<section class="cards-dashboard">
 
-    <div class = "card">
+    <div class="card">
 
-        <h3> Clientes </h3>
+        <h3>Clientes</h3>
 
-        <p class = "valor-card">
-            {{quantidade_clientes}}
+        <p class="valor-card">
+
+            {{ quantidade_clientes }}
+
         </p>
 
     </div>
 
-    <div class = "card">
+    <div class="card">
 
-        <h3> Contas </h3>
+        <h3>Contas</h3>
 
-        <p class = "valor-card">
-            {{quantidade_contas}}
+        <p class="valor-card">
+
+            {{ quantidade_contas }}
+
         </p>
 
     </div>
 
-    <div class = "card">
+    <div class="card">
 
-        <h3> Saldo total </h3>
+        <h3>Saldo total</h3>
 
-        <p class = "valor-card">
-            R$ {{montante_total}}
+        <p class="valor-card">
+
+            R$ {{"%.2f"|format(montante_total)}}
+
         </p>
 
     </div>
 
-    <div class = "card">
+    <div class="card">
 
-        <h3> Maior saldo </h3>
+        <h3>Maior saldo</h3>
 
-        <p class = "valor-card">
-            R$ {{maior_saldo}}
+        <p class="valor-card">
+
+            R$ {{"%.2f"|format(maior_saldo)}}
         </p>
 
     </div>
 
-    <div class = "card">
+    <div class="card">
 
-        <h3> Menor saldo </h3>
+        <h3>Menor saldo</h3>
 
-        <p class = "valor-card">
-            R$ {{menor_saldo}}
+        <p class="valor-card">
+
+            R$ {{"%.2f"|format(menor_saldo)}}
+
         </p>
 
     </div>
 
-    <div class = "card">
+    <div class="card">
 
-        <h3> Saldo médio </h3>
+        <h3>Saldo médio</h3>
 
-        <p class = "valor-card">
-            R$ {{saldo_medio}}
+        <p class="valor-card">
+
+            R$ {{"%.2f"|format(saldo_medio)}}
+
         </p>
 
     </div>
 
 </section>
 
-<section class = "secao-informacoes">
+<section class="secao-informacoes">
 
-    <h2> Contas por tipo </h2>
+    <h2>Contas por tipo</h2>
 
-    <div class = "tabela-container">
+    <div class="tabela-container">
 
         <table>
 
             <thead>
 
                 <tr>
-                    <th> Tipo </th>
-                    <th> Quantidade </th>
-                    <th> Montante </th>
+
+                    <th>Tipo</th>
+
+                    <th>Quantidade</th>
+
+                    <th>Montante</th>
+
                 </tr>
 
             </thead>
@@ -98,34 +115,42 @@
 
                 <tr>
 
-                    <td> Corrente </td>
+                    <td>Corrente</td>
 
                     <td>
-                        {{quantidade_corrente}}
+
+                        {{ quantidade_corrente }}
+
                     </td>
 
                     <td>
-                        R$ {{montante_corrente}}
+
+                        R$ {{"%.2f"|format(montante_corrente)}}
+
                     </td>
 
                 </tr>
 
                 <tr>
 
-                    <td> Poupança </td>
+                    <td>Poupança</td>
 
                     <td>
-                        {{quantidade_poupanca}}
+
+                        {{ quantidade_poupanca }}
+
                     </td>
 
                     <td>
-                        R$ {{montante_poupanca}}
+
+                        R$ {{"%.2f"|format(montante_poupanca)}}
+
                     </td>
 
                 </tr>
 
             </tbody>
-            
+
         </table>
 
     </div>

@@ -276,26 +276,30 @@ th{
 }
 
 .atalhos-inicio {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
     gap: 20px;
 }
 
 .card-inicio {
-    flex: 1 1 250px;
+min-height: 150px;
 
-    padding: 25px;
+display: flex;
+flex-direction: column;
+justify-content: center;
 
-    border: 1px solid #dbe5ec;
-    border-left: 5px solid #22a6b3;
-    border-radius: 8px;
+padding: 25px;
 
-    background-color: white;
+border: 1px solid #dbe5ec;
+border-left: 5px solid #22a6b3;
+border-radius: 8px;
 
-    text-decoration: none;
-    color: #1f2937;
+background-color: white;
 
-    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+text-decoration: none;
+color: #1f2937;
+
+box-shadow: 0 2px 8px rgba(0,0,0,0.08);
 }
 
 .card-inicio h3 {
@@ -310,4 +314,16 @@ th{
 .card-inicio:hover {
     transform: translateY(-3px);
     box-shadow: 0 5px 12px rgba(0,0,0,0.10);
+}
+
+@media (max-width: 900px) {
+.atalhos-inicio {
+grid-template-columns: repeat(2, 1fr);
+}
+}
+
+@media (max-width: 600px) {
+.atalhos-inicio {
+grid-template-columns: 1fr;
+}
 }

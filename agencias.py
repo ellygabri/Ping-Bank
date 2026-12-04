@@ -24,7 +24,7 @@ class Agencia:
             cliente = None
 
             for candidato in (cadastro or []):
-                if cliente is None and candidato.cpf = cpf:
+                if cliente is None and candidato.cpf == cpf:
                     cliente = candidato
 
             if cliente is None:

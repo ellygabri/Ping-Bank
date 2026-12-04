@@ -7,8 +7,9 @@
     <h2> Procurar conta </h2>
 
     <p>
-        Informe os dados da conta e o CPF de um titular.
+        Informe os dados da conta e o CPF do titular.
     </p>
+<p>Agência em uso: {{ agencia.numero }} — {{ agencia.nome }}</p>
 </section>
 
 {% if mensagem %}
@@ -30,31 +31,18 @@
             </label>
 
             <input
-                type = "number"
+                type = "text"
                 id = "num_conta"
                 name = "num_conta"
                 required
             >
         </div>
 
-        <div class = "grupo-formulario">
-
-            <label for = "num_agencia">
-                Número da agência
-            </label>
-
-            <input
-                type = "text"
-                id = "num_agencia"
-                name = "num_agencia"
-                required
-            >
-        </div>
 
         <div class = "grupo-formulario">
 
             <label for = "cpf">
-                CPF de um titular
+                CPF do titular
             </label>
 
             <input
@@ -83,31 +71,28 @@
 <section class = "secao-informacoes resultado-cliente">
 
     <h2> Conta encontrada </h2>
+    <p><strong>Titular:</strong> {{ titular.nome }}</p>
 
     <p>
         <strong>Número da conta:</strong>
-        {{conta.num_conta}}
+        {{ conta.numero }}
     </p>
 
     <p>
         <strong>Agência:</strong>
-        {{conta.num_agencia}}
+        {{ conta.agencia.numero }}
     </p>
 
     <p>
         <strong>Saldo:</strong>
-        R$ {{conta.saldo}}
+        R$ {{ "%.2f"|format(conta.getSaldo) }}
     </p>
 
 
     <p>
         <strong>Tipo da conta:</strong>
 
-        {% if conta.tipo_conta == 1 %}
-            Corrente
-        {% elif conta.tipo_conta == 2 %}
-            Poupança
-        {% endif %}
+        {{ conta.tipo_conta() }}
     </p>
 
 </section>

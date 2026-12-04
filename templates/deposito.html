@@ -9,6 +9,7 @@
     <p>
         Informe os dados da conta e o valor do depósito.
     </p>
+<p>Agência em uso: {{ agencia.numero }} — {{ agencia.nome }}</p>
 </section>
 
 {% if mensagem %}
@@ -29,7 +30,7 @@
                 Número da conta
             </label>
 
-            <input type = "number" id = "num_conta" name = "num_conta" required>
+            <input type = "text" id = "num_conta" name = "num_conta" required>
         </div>
 
         <div class = "grupo-formulario">

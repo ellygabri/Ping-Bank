@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<section class="titulo-pagina">
+    <h2>Conta corrente</h2>
+    <p>Agência em uso: {{ agencia.numero }} — {{ agencia.nome }}</p>
+</section>
+{% if mensagem %}<div class="mensagem">{{ mensagem }}</div>{% endif %}
+<section class="formulario-container">
+    <form method="post" class="formulario">
+        <div class="grupo-formulario">
+            <label for="num_conta">Número da conta</label>
+            <input type="text" id="num_conta" name="num_conta" required>
+        </div>
+        <div class="grupo-formulario">
+            <label for="cpf">CPF do titular</label>
+            <input type="text" id="cpf" name="cpf" required>
+        </div>
+        <div class="grupo-formulario">
+            <label for="chave">Chave Pix (somente para cadastro)</label>
+            <input type="text" id="chave" name="chave">
+        </div>
+        <div class="acoes-formulario">
+            <button type="submit" name="acao" value="extrato" class="botao">Emitir extrato</button>
+            <button type="submit" name="acao" value="tarifa" class="botao">Cobrar tarifa</button>
+            <button type="submit" name="acao" value="pix" class="botao">Cadastrar chave Pix</button>
+        </div>
+        <div class="acoes-formulario">
+            <a href="{{ url_for('pagina_operacoes') }}" class="botao botao-secundario">Voltar</a>
+        </div>
+    </form>
+</section>
+{% if extrato is not none %}
+<section class="secao-informacoes resultado-cliente">
+    <h2>Extrato</h2>
+    {% if extrato %}
+    <div class="tabela-container">
+        <table>
+            <thead><tr><th>Data</th><th>Tipo</th><th>Valor</th></tr></thead>
+            <tbody>
+                {% for transacao in extrato %}
+                <tr><td>{{ transacao.data }}</td><td>{{ transacao.tipo }}</td><td>R$ {{ "%.2f"|format(transacao.valor) }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}<p>Nenhuma transação registrada.</p>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

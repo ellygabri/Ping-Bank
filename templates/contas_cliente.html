@@ -9,6 +9,7 @@
     <p>
         Informe o CPF para listar as contas associadas ao cliente.
     </p>
+<p>Agência em uso: {{ agencia.numero }} — {{ agencia.nome }}</p>
 </section>
 
 {% if mensagem %}
@@ -67,7 +68,7 @@
                     <th>Agência</th>
                     <th>Tipo</th>
                     <th>Saldo</th>
-                    <th>Titulares</th>
+                    <th>Titular</th>
                 </tr>
 
             </thead>
@@ -79,31 +80,25 @@
                 <tr>
 
                     <td>
-                        {{conta.num_conta}}
+                        {{ conta.numero }}
                     </td>
 
                     <td>
-                        {{conta.num_agencia}}
+                        {{ conta.agencia.numero }}
                     </td>
 
                     <td>
 
-                        {% if conta.tipo_conta == 1 %}
-                            Corrente
-                        {% elif conta.tipo_conta == 2 %}
-                            Poupança
-                        {% elif conta.tipo_conta == 3 %}
-                            Salário
-                        {% endif %}
+                        {{ conta.tipo_conta() }}
 
                     </td>
 
                     <td>
-                        R$ {{conta.saldo}}
+                        R$ {{ "%.2f"|format(conta.getSaldo) }}
                     </td>
 
                     <td>
-                        {{conta.titulares | join(", ")}}
+                        {{ agencia.buscar_cliente_da_conta(conta.numero).nome }}
                     </td>
 
                 </tr>

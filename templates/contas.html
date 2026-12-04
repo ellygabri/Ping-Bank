@@ -10,6 +10,7 @@
         Gerenciamento das contas cadastradas no PING BANK
     </p>
 
+<p>Agência em uso: {{ agencia.numero }} — {{ agencia.nome }}</p>
 </section>
 
 {% if mensagem %}
@@ -41,21 +42,9 @@
 
 <div class = "acoes-pagina">
 
-    <a href = "{{url_for('titulares_conta_w')}}" class = "botao botao-secundario">
-        Titulares
-    </a>
 
-    <a href = "{{url_for('adicionar_titular_w')}}" class = "botao botao-secundario">
-        Adicionar titular
-    </a>
 
-    <a href = "{{url_for('remover_titular_w')}}" class = "botao botao-secundario">
-        Remover titular
-    </a>
 
-    <a href = "{{url_for('substituir_titular_w')}}" class = "botao botao-secundario">
-        Substituir titular
-    </a>
 
     <a href = "{{url_for('excluir_conta_w')}}" class = "botao botao-perigo">
         Excluir conta
@@ -86,25 +75,21 @@
                 <tr>
 
                     <td>
-                        {{conta.num_conta}}
+                        {{ conta.numero }}
                     </td>
 
                     <td>
-                        {{conta.num_agencia}}
+                        {{ conta.agencia.numero }}
                     </td>
 
                     <td>
 
-                        {% if conta.tipo_conta == 1 %}
-                            Corrente
-                        {% elif conta.tipo_conta == 2 %}
-                            Poupança
-                        {% endif %}
+                        {{ conta.tipo_conta() }}
 
                     </td>
 
                     <td>
-                        R$ {{conta.saldo}}
+                        R$ {{ "%.2f"|format(conta.getSaldo) }}
                     </td>
 
                 </tr>

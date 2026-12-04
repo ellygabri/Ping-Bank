@@ -239,218 +239,261 @@ def selecionar_agencia_w():
     return redirect(url_for("pagina_agencia", mensagem = mensagem))
 
 
-
 #Página para listar contas
 @app.route("/contas")
-
 def pagina_contas():
-    clientes, agencias, contas = carregar_dados()
-
-    lista_contas = listar_contas(contas)
-
-    if lista_contas == False:
-        lista_contas = []
+    lista_contas = agencia.listar_contas()
     mensagem = request.args.get("mensagem", "")
+    return render_template("contas.html", contas=lista_contas, mensagem=mensagem, agencia=agencia)
 
-    return render_template("contas.html", contas = lista_contas, mensagem = mensagem)
 
 #Página para cadastrar conta
-@app.route("/contas/cadastrar", methods = ["GET", "POST"])
-
+@app.route("/contas/cadastrar", methods=["GET", "POST"])
 def cadastrar_conta_w():
+    mensagem = ""
 
     if request.method == "POST":
+        cpf = request.form["cpf"]
+        cliente = agencia.buscar_cliente(cpf)
 
-        maior_num_conta = len(agencia.contas)
-        saldo = float(request.form["saldo"])
-        tipo_conta = int(request.form["tipo_conta"])
-        
-        if tipo_conta == 1:
-            agencia.contas.append(ContaCorrente(saldo, (maior_num_conta+1)))
-        elif tipo_conta == 2:
-            agencia.contas.append(ContaPoupanca(saldo, (maior_num_conta+1)))        
+        if cliente is None:
+            mensagem = "Cliente não encontrado."
+        else:
+            try:
+                saldo = float(request.form["saldo"])
+                tipo_conta = request.form["tipo_conta"]
+                numero = agencia.proximo_numero_conta(agencias)
 
-            return redirect(url_for("pagina_contas", mensagem = "Conta cadastrada com sucesso."))
-    return render_template("cadastrar_conta.html", mensagem = "...")
+                if tipo_conta == "1":
+                    tarifa = float(request.form.get("tarifa", "0") or "0")
+                    conta = ContaCorrente(numero, saldo, tarifa, agencia)
+                elif tipo_conta == "2":
+                    conta = ContaPoupanca(numero, saldo, agencia=agencia)
+                else:
+                    raise ValueError("Tipo de conta inválido.")
+
+                if cliente.adicionar_conta(conta):
+                    return redirect(url_for("pagina_contas", mensagem="Conta cadastrada com sucesso."))
+                mensagem = "Já existe uma conta com esse número."
+            except ValueError as erro:
+                mensagem = str(erro)
+
+    return render_template("cadastrar_conta.html", mensagem=mensagem, agencia=agencia)
+
 
 #Página para procurar conta
-@app.route("/contas/procurar", methods = ["GET", "POST"])
-
+@app.route("/contas/procurar", methods=["GET", "POST"])
 def procurar_conta_w():
     conta = None
+    titular = None
     mensagem = ""
 
     if request.method == "POST":
+        num_conta = request.form["num_conta"].strip()
+        conta = agencia.buscar_conta(num_conta)
+        titular = agencia.buscar_cliente_da_conta(num_conta)
 
-        num_conta = int(request.form["num_conta"])
-        try:
-            conta = agencia.contas[num_conta]
-        except KeyError:
-            mensagem = "Erro: conta não encontrada."
+        if conta is None:
+            mensagem = "Conta não encontrada."
+        elif titular is None or titular.cpf != normalizar_cpf(request.form["cpf"].strip()):
+            mensagem = "CPF não autorizado."
+            conta = None
+            titular = None
 
-    return render_template("procurar_conta.html", conta = conta, mensagem = mensagem)
+    return render_template("procurar_conta.html", conta=conta, titular=titular, mensagem=mensagem, agencia=agencia)
+
 
 #Página para listar contas de um cliente
-@app.route("/contas/cliente", methods = ["GET", "POST"])
-
+@app.route("/contas/cliente", methods=["GET", "POST"])
 def contas_cliente_w():
-    contas_cliente = None
+    contas_cliente = []
+    cliente = None
     mensagem = ""
 
     if request.method == "POST":
-
-        cpf = request.form["cpf"]
-        try:
-            contas_cliente = agencia.listar_contas_clientes(cpf)
+        cliente = agencia.buscar_cliente(request.form["cpf"])
+        if cliente is None:
+            mensagem = "Cliente não encontrado."
+        else:
+            contas_cliente = cliente.get_contas()
             if not contas_cliente:
                 mensagem = "O cliente não possui contas."
-        except KeyError:
-                mensagem = "Erro: o cliente não possui contas."
 
-        
-    return render_template("contas_cliente.html", contas = contas_cliente, mensagem = mensagem)
+    return render_template("contas_cliente.html", contas=contas_cliente, cliente=cliente, mensagem=mensagem, agencia=agencia)
+
 
 #Página para listar contas com saldo positivo
 @app.route("/contas/positivas")
-
 def contas_positivas_w():
+    contas_positivas = agencia.listar_contas_positivas()
+    return render_template("contas_positivas.html", contas=contas_positivas, agencia=agencia)
 
-    try:
-        contas = agencia.contas
-    except KeyError:
-            mensagem = "Erro: o cliente não possui contas."
-    contas_positivas = filter(lambda conta: conta.saldo > 0 , contas)
-
-    return render_template("contas_positivas.html", contas = contas_positivas, mensagem = mensagem)
-
-#Página para listar titulares de uma conta
-@app.route("/contas/titulares", methods = ["GET", "POST"])
-
-def titulares_conta_w():
-    titulares = None
-    mensagem = ""
-
-    if request.method == "POST":
-        clientes, agencias, contas = carregar_dados()
-
-        num_conta = int(request.form["num_conta"])
-        num_agencia = request.form["num_agencia"]
-
-        resultado = listar_titulares(contas, num_conta, num_agencia)
-        if resultado == False:
-            mensagem = "Conta não encontrada."
-        else:
-            titulares = resultado
-    return render_template("titulares_conta.html", titulares = titulares, mensagem = mensagem)
 
 #Página para excluir conta
-@app.route("/contas/excluir", methods = ["GET", "POST"])
-
+@app.route("/contas/excluir", methods=["GET", "POST"])
 def excluir_conta_w():
     mensagem = ""
 
     if request.method == "POST":
+        num_conta = request.form["num_conta"].strip()
+        conta = agencia.buscar_conta(num_conta)
+        titular = agencia.buscar_cliente_da_conta(num_conta)
 
-        num_conta = int(request.form["num_conta"])
+        if conta is None:
+            mensagem = "Conta não encontrada."
+        elif titular is None or titular.cpf != normalizar_cpf(request.form["cpf"].strip()):
+            mensagem = "CPF não autorizado."
+        elif conta.getSaldo != 0:
+            mensagem = "A conta precisa estar com saldo zero."
+        elif titular.remover_conta(num_conta):
+            return redirect(url_for("pagina_contas", mensagem="Conta excluída com sucesso."))
+        else:
+            mensagem = "Não foi possível excluir a conta."
 
-        try:
-            for conta in agencia.contas:
-                if conta.num_conta == num_conta:
-                    agencia.contas.remove(conta)
-        except KeyError:
-            mensagem = "Erro: conta não encontrada."
+    return render_template("excluir_conta.html", mensagem=mensagem, agencia=agencia)
 
-
-            return redirect(url_for("pagina_contas", mensagem = "Conta excluída com sucesso."))
-    return render_template( "excluir_conta.html", mensagem = mensagem)
 
 #Página principal das operações bancárias
 @app.route("/operacoes")
-
 def pagina_operacoes():
     return render_template("operacoes.html")
 
-#Página para consultar saldo
-@app.route("/operacoes/saldo", methods = ["GET", "POST"])
 
+#Página para consultar saldo
+@app.route("/operacoes/saldo", methods=["GET", "POST"])
 def consultar_saldo_w():
     saldo = None
     mensagem = ""
 
     if request.method == "POST":
+        conta = agencia.buscar_conta(request.form["num_conta"])
+        if conta is None:
+            mensagem = "Conta não encontrada."
+        else:
+            saldo = conta.getSaldo
 
-        num_conta = int(request.form["num_conta"])
+    return render_template("consultar_saldo.html", saldo=saldo, mensagem=mensagem, agencia=agencia)
 
-        try:
-            num_conta.saldo
-        except KeyError:
-            mensagem = "Erro: conta não encontrada."
-
-    return render_template("consultar_saldo.html", saldo = saldo, mensagem = mensagem)
 
 #Página para realizar depósito
-@app.route("/operacoes/deposito", methods = ["GET", "POST"])
-
+@app.route("/operacoes/deposito", methods=["GET", "POST"])
 def deposito_w():
     mensagem = ""
 
     if request.method == "POST":
+        conta = agencia.buscar_conta(request.form["num_conta"])
+        if conta is None:
+            mensagem = "Conta não encontrada."
+        else:
+            try:
+                valor = float(request.form["valor"])
+                conta.depositar(valor)
+                mensagem = "Depósito realizado com sucesso."
+            except ValueError as erro:
+                mensagem = str(erro)
 
-        num_conta = int(request.form["num_conta"])
-        valor = float(request.form["valor"])
-        try:
-            for conta in agencia.contas:
-                if conta.num_conta == num_conta:
-                    conta.depositar(valor)
-        except KeyError:
-            mensagem = "Erro: conta não encontrada."
+    return render_template("deposito.html", mensagem=mensagem, agencia=agencia)
 
-        mensagem = "Depósito realizado com sucesso."
-    return render_template("deposito.html", mensagem = mensagem)
 
 #Página para realizar saque
-@app.route("/operacoes/saque", methods = ["GET", "POST"])
-
+@app.route("/operacoes/saque", methods=["GET", "POST"])
 def saque_w():
     mensagem = ""
 
     if request.method == "POST":
+        num_conta = request.form["num_conta"].strip()
+        conta = agencia.buscar_conta(num_conta)
+        titular = agencia.buscar_cliente_da_conta(num_conta)
 
-        num_conta = int(request.form["num_conta"])
-        valor = float(request.form["valor"])
-        try:
-            for conta in agencia.contas:
-                if conta.num_conta == num_conta:
-                    conta.sacar(valor)
-        except KeyError:
-            mensagem = "Erro: conta não encontrada."
+        if conta is None:
+            mensagem = "Conta não encontrada."
+        elif titular is None or titular.cpf != normalizar_cpf(request.form["cpf"].strip()):
+            mensagem = "CPF não autorizado."
+        else:
+            try:
+                valor = float(request.form["valor"])
+                if conta.sacar(valor):
+                    mensagem = "Saque realizado com sucesso."
+                else:
+                    mensagem = "Valor inválido ou saldo insuficiente."
+            except ValueError as erro:
+                mensagem = str(erro)
 
-        mensagem = "Saque realizado com sucesso."
-    return render_template("saque.html", mensagem = mensagem)
+    return render_template("saque.html", mensagem=mensagem, agencia=agencia)
+
 
 #Página para realizar transferência
-@app.route("/operacoes/transferencia", methods = ["GET", "POST"])
-
+@app.route("/operacoes/transferencia", methods=["GET", "POST"])
 def transferencia_w():
     mensagem = ""
 
     if request.method == "POST":
+        num_origem = request.form["conta_origem"].strip()
+        num_destino = request.form["conta_destino"].strip()
+        agencia_destino = encontrar_agencia(agencias, request.form["agencia_destino"])
+        origem = agencia.buscar_conta(num_origem)
+        titular = agencia.buscar_cliente_da_conta(num_origem)
 
-        conta_origem = int(request.form["conta_origem"])
-        conta_destino = int(request.form["conta_destino"])
-        valor = float(request.form["valor"])
-        try:
-            for conta in agencia.contas:
-                if conta.num_conta == conta_origem:
-                    origem_encontrada = conta
-                if conta.num_conta == conta_destino:
-                    destino_encontrado = conta
-            origem_encontrada.transferencia(valor, destino_encontrado)
-        except KeyError:
-            mensagem = "Erro: conta(s) não encontrada(s)."
-            
-        mensagem = "Transferência realizada com sucesso."
-    return render_template("transferencia.html", mensagem = mensagem)
+        if origem is None:
+            mensagem = "Conta de origem não encontrada."
+        elif titular is None or titular.cpf != normalizar_cpf(request.form["cpf"].strip()):
+            mensagem = "CPF não autorizado."
+        elif agencia_destino is None:
+            mensagem = "Agência de destino não encontrada."
+        else:
+            destino = agencia_destino.buscar_conta(num_destino)
+            if destino is None:
+                mensagem = "Conta de destino não encontrada."
+            else:
+                try:
+                    valor = float(request.form["valor"])
+                    if origem.transferencia(valor, destino):
+                        mensagem = "Transferência realizada com sucesso."
+                    else:
+                        mensagem = "Saldo insuficiente."
+                except ValueError as erro:
+                    mensagem = str(erro)
+
+    return render_template("transferencia.html", mensagem=mensagem, agencia=agencia, agencias=agencias)
+
+
+#Página da conta corrente: tarifa, extrato e chave Pix
+@app.route("/operacoes/corrente", methods=["GET", "POST"])
+def corrente_w():
+    mensagem = ""
+    extrato = None
+
+    if request.method == "POST":
+        num_conta = request.form["num_conta"].strip()
+        conta = agencia.buscar_conta(num_conta)
+        titular = agencia.buscar_cliente_da_conta(num_conta)
+        acao = request.form["acao"]
+
+        if conta is None:
+            mensagem = "Conta não encontrada."
+        elif titular is None or titular.cpf != normalizar_cpf(request.form["cpf"].strip()):
+            mensagem = "CPF não autorizado."
+        elif not isinstance(conta, ContaCorrente):
+            mensagem = "A conta informada não é corrente."
+        else:
+            try:
+                if acao == "tarifa":
+                    conta.cobrarTarifaMensal()
+                    mensagem = "Tarifa mensal processada."
+                elif acao == "pix":
+                    if conta.cadastrarChavePix(request.form.get("chave", "")):
+                        mensagem = "Chave Pix cadastrada com sucesso."
+                    else:
+                        mensagem = "Chave inválida ou já cadastrada nesta conta."
+                elif acao == "extrato":
+                    extrato = conta.emitirExtrato()
+                else:
+                    mensagem = "Operação inválida."
+            except ValueError as erro:
+                mensagem = str(erro)
+
+    return render_template("corrente.html", mensagem=mensagem, extrato=extrato, agencia=agencia)
+
 
 #Página da poupança: rendimento, projeção de rendimento e resgate total
 @app.route("/operacoes/poupanca", methods = ["GET", "POST"])

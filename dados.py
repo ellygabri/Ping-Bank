@@ -176,7 +176,7 @@ def salvar_dados(agencias, arquivo=None):
 
         for i, existente in enumerate(dados):
             if not encontrada and str(existente.get("numero")) == agencias.numero:
-                dados[1] = novo
+                dados[i] = novo
                 encontrada = True
                 
         if not encontrada:

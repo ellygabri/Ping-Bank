@@ -10,6 +10,7 @@
         Informe os dados da conta.
     </p>
 
+<p>Agência em uso: {{ agencia.numero }} — {{ agencia.nome }}</p>
 </section>
 
 {% if mensagem %}
@@ -31,7 +32,7 @@
             </label>
 
             <input
-                type = "number"
+                type = "text"
                 id = "num_conta"
                 name = "num_conta"
                 required
@@ -59,7 +60,7 @@
     <h2> Saldo atual </h2>
 
     <p class = "valor-card">
-        R$ {{saldo}}
+        R$ {{ "%.2f"|format(saldo) }}
     </p>
 </section>
 

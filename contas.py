@@ -1,103 +1,147 @@
 from abc import ABC, abstractmethod
 from datetime import date
+from math import isfinite
 
 class Conta(ABC):
 
-
-    def __init__(self, numero, saldo, agencia=1):
-        if saldo < 0:
-            self.__saldo = 0
-        else:    
-            self.__saldo = saldo
-        self.__numero = numero
+    def __init__(self, numero, saldo, agencia=None):
+        if not isfinite(saldo) or saldo < 0:
+            raise ValueError("Saldo inicial inválido.")
+        self.__saldo = round(saldo, 2)
+        self.__numero = str(numero).strip()
         self.agencia = agencia
+        self.transacoes = []
+
     def __str__(self):
         return f"""
     ---- DADOS DA CONTA ----
     Número da conta: {self.__numero}
-    Tipo da conta: {self.tipo_conta}
+    Tipo da conta: {self.tipo_conta()}
     Saldo disponível: {self.getSaldo}
     """
+
     @property
     def getSaldo(self):
         return self.__saldo
+
     @getSaldo.setter
     def getSaldo(self, valor):
         self.__saldo = valor
+
     @property
     def numero(self):
-        return self.__numero  
+        return self.__numero
+
     def validacao_valor(self, valor):
-        if valor <= 0:
-            raise ValueError("Valor inválido.")
+        if not isfinite(valor) or valor <= 0 or round(valor, 2) != valor:
+            raise ValueError("Valor inválido. Informe um valor positivo com até duas casas decimais.")
         return True
-    def validacao_saida(self, valor): 
+
+    def validacao_saida(self, valor):
         if valor > self.getSaldo:
             raise ValueError("Saldo insuficiente.")
         return True
+
     def depositar(self, valor):
         self.validacao_valor(valor)
-        self.__saldo += valor
+        self.__saldo = round(self.__saldo + valor, 2)
+
     @abstractmethod
     def sacar(self, valor):
         pass
+
     def transferencia(self, valor, conta_destino):
-        if self.__numero == conta_destino.numero:
+        if self.numero == conta_destino.numero:
             raise ValueError("As contas de origem e destino são a mesma.")
         self.validacao_valor(valor)
-        self.validacao_saida(valor)
-        self.sacar(valor)
+        if not self.sacar(valor):
+            return False
         conta_destino.depositar(valor)
+        return True
+
     @abstractmethod
     def tipo_conta(self):
         pass
+
 
 class ContaCorrente(Conta):
 
-    def __init__(self, numero, saldo, tarifaMensal):
-        super().__init__(numero, saldo)
-        self._limiteChequeEspecial = 200
+    def __init__(self, numero, saldo, tarifaMensal=0.0, agencia=None):
+        super().__init__(numero, saldo, agencia)
+        if not isfinite(tarifaMensal) or tarifaMensal < 0 or round(tarifaMensal, 2) != tarifaMensal:
+            raise ValueError("Tarifa mensal inválida.")
+        self._limiteChequeEspecial = 200.0
         self._tarifaMensal = tarifaMensal
-        self._chavesPix = [] 
+        self._chavesPix = []
+
     def __str__(self):
-        base = super().__str__() 
+        base = super().__str__()
         return f"{base}\nCheque especial disponível: {self._limiteChequeEspecial}"
-    def validacao_saida(self, valor): 
-        if valor > self.getSaldo:
+
+    def _registrar(self, tipo, valor):
+        self.transacoes.append({
+            "tipo": tipo,
+            "valor": round(valor, 2),
+            "data": date.today().isoformat()
+        })
+
+    def depositar(self, valor):
+        super().depositar(valor)
+        self._registrar("DEPOSITO", valor)
+
+    def validacao_saida(self, valor):
+        return valor <= self.getSaldo
+
+    def _debitar(self, valor):
+        if self.validacao_saida(valor):
+            self.getSaldo = round(self.getSaldo - valor, 2)
+        elif round(self.getSaldo + self._limiteChequeEspecial, 2) >= valor:
+            self._limiteChequeEspecial = round(self._limiteChequeEspecial - (valor - self.getSaldo), 2)
+            self.getSaldo = 0.0
+        else:
             return False
         return True
+
     def sacar(self, valor):
-        self.validacao_valor(valor)
-        if self.validacao_saida(valor):
-            self.getSaldo = self.getSaldo - valor
-        elif self.getSaldo + self._limiteChequeEspecial >= valor:
-            self._limiteChequeEspecial -= valor - self.getSaldo
-            self.getSaldo = 0
-        else:
-            raise ValueError("Saldo insuficiente.")      
+        try:
+            self.validacao_valor(valor)
+        except (ValueError, TypeError):
+            return False
+
+        if not self._debitar(valor):
+            return False
+
+        self._registrar("SAQUE", valor)
+        return True
+
     def cobrarTarifaMensal(self):
-        if self.validacao_saida(self._tarifaMensal):
-            self.getSaldo = self.getSaldo - self._tarifaMensal
-        else:
-            if self._limiteChequeEspecial >= self._tarifaMensal - self.getSaldo:
-                self._limiteChequeEspecial -= self._tarifaMensal - self.getSaldo 
-                self.getSaldo = 0
-            else:
-                raise ValueError("Saldo insuficiente.")
+        if self._tarifaMensal == 0:
+            return
+        if not self._debitar(self._tarifaMensal):
+            raise ValueError("Saldo insuficiente.")
+        self._registrar("TARIFA", self._tarifaMensal)
+
+    def emitirExtrato(self):
+        return list(self.transacoes)
+
     def cadastrarChavePix(self, chave):
+        if not isinstance(chave, str) or not chave.strip():
+            return False
+        chave = chave.strip()
         if chave in self._chavesPix:
-            raise KeyError("Chave já existente")
-        else:
-            self._chavesPix.append(chave)        
+            return False
+        self._chavesPix.append(chave)
+        return True
 
     def tipo_conta(self):
         return "Corrente"
+
 
 class ContaPoupanca(Conta):
 
     TAXA_RENDIMENTO_PADRAO = 0.005
 
-    def __init__(self, numero, saldo, taxa_rendimento=TAXA_RENDIMENTO_PADRAO, agencia=1):
+    def __init__(self, numero, saldo, taxa_rendimento=TAXA_RENDIMENTO_PADRAO, agencia=None):
         super().__init__(numero, saldo, agencia)
         if taxa_rendimento < 0:
             raise ValueError("Taxa de rendimento inválida.")

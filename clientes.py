@@ -92,15 +92,16 @@ class Cliente:
 
     #Adiciona uma conta à lista de contas do cliente e garante que duas contas não possuam o mesmo número
     def adicionar_conta(self, conta):
+
         for conta_cadastrada in self.contas:
             if conta_cadastrada.numero == conta.numero:
                 return False
-            self.contas.append(conta)
-            
-            return True
+
+        self.contas.append(conta)
+
+        return True
     
     #Método responsável por editar os dados do cliente
-    #OBS: O CPF não pode ser alterado
     def atualizar_cadastro(self, nome, telefone, email):
         if not nome.strip() or not telefone.strip() or not email.strip():
             raise ValueError("As informações não podem ser vazias.")

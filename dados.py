@@ -6,7 +6,7 @@ import tempfile
 
 from agencias import Agencia
 from clientes import Cliente
-from contas import ContaCorrente, ContaPoupanca
+from contas import ContaCorrente, ContaPoupanca, Transacao
 
 ARQUIVO_DADOS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dados_bancarios.json")
 
@@ -54,7 +54,10 @@ def _criar_conta(dados_conta, agencia):
         return None
 
     conta.agencia = agencia
-    conta.transacoes = list(dados_conta.get("transacoes", []))
+    conta.transacoes = [
+    Transacao(item["tipo"], item["valor"], item.get("data"))
+    for item in dados_conta.get("transacoes", [])
+]
     return conta
 
 
@@ -123,7 +126,7 @@ def _conta_para_dict(conta, agencia):
         "saldo": round(conta.getSaldo, 2),
         "agencia": agencia.numero,
     }
-
+    transacoes = []
     if isinstance(conta, ContaPoupanca):
         dados["taxaRendimento"] = conta.taxa_rendimento
 
@@ -131,8 +134,14 @@ def _conta_para_dict(conta, agencia):
         dados["limiteChequeEspecial"] = getattr(conta, "_limiteChequeEspecial", 0.0)
         dados["tarifaMensal"] = getattr(conta, "_tarifaMensal", 0.0)
         dados["chavesPix"] = list(getattr(conta, "_chavesPix", []))
+    for transacao in conta.transacoes:
+        transacoes.append({
+                    "tipo": transacao.getTipo,
+                    "valor": transacao.getValor,
+                    "data": transacao.getData
+                })
 
-    dados["transacoes"] = list(getattr(conta, "transacoes", []))
+    dados["transacoes"] = transacoes
     return dados
 
 

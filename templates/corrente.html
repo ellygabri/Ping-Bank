@@ -38,7 +38,7 @@
             <thead><tr><th>Data</th><th>Tipo</th><th>Valor</th></tr></thead>
             <tbody>
                 {% for transacao in extrato %}
-                <tr><td>{{ transacao.data }}</td><td>{{ transacao.tipo }}</td><td>R$ {{ "%.2f"|format(transacao.valor) }}</td></tr>
+                <tr><td>{{ transacao.getData }}</td><td>{{ transacao.getTipo }}</td><td>R$ {{ "%.2f"|format(transacao.getValor) }}</td></tr>
                 {% endfor %}
             </tbody>
         </table>

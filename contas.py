@@ -63,6 +63,10 @@ class Conta(ABC):
     def tipo_conta(self):
         pass
 
+    @abstractmethod
+    def _registrar(self, tipo, valor):
+        pass
+
 
 class ContaCorrente(Conta):
 
@@ -79,11 +83,7 @@ class ContaCorrente(Conta):
         return f"{base}\nCheque especial disponível: {self._limiteChequeEspecial}"
 
     def _registrar(self, tipo, valor):
-        self.transacoes.append({
-            "tipo": tipo,
-            "valor": round(valor, 2),
-            "data": date.today().isoformat()
-        })
+        self.transacoes.append(Transacao(tipo, valor, data = date.today().isoformat()))
 
     def depositar(self, valor):
         super().depositar(valor)
@@ -169,11 +169,8 @@ class ContaPoupanca(Conta):
         self.taxa_rendimento = valor
 
     def _registrar(self, tipo, valor):
-        self.transacoes.append({
-            "tipo": tipo,
-            "valor": round(valor, 2),
-            "data": date.today().isoformat()
-        })
+        self.transacoes.append(Transacao(tipo, valor, data = date.today().isoformat()))
+
 
     def _validar_meses(self, meses):
         if type(meses) != int or meses < 1:
@@ -233,3 +230,24 @@ class ContaPoupanca(Conta):
     aplicarRendimento = aplicar_rendimento
     consultarProjecaoRendimento = consultar_projecao_rendimento
     resgateTotal = resgate_total
+
+class Transacao:
+
+    def __init__(self, tipo, valor, data=None):
+        self._tipo = tipo.upper().strip()
+        if self._tipo in {"PAGAMENTO", "PIX_ENVIADO", "SAQUE"}:
+            self._valor = -abs(valor)
+        else:
+            self._valor = valor
+        self._data = data if data is not None else date.today().isoformat()
+    def __str__(self):
+        return f"[{self._data}] {self._tipo}: R$ {self._valor:.2f}"
+    @property
+    def getTipo(self):
+        return self._tipo
+    @property
+    def getValor(self):
+        return self._valor
+    @property
+    def getData(self):
+        return self._data

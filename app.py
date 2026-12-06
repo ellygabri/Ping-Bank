@@ -428,8 +428,47 @@ def saque_w():
 @app.route("/operacoes/transferencia", methods=["GET", "POST"])
 def transferencia_w():
     mensagem = ""
+    modo = (
+        request.form.get("modo", "transferencia")
+        if request.method == "POST"
+        else request.args.get("modo", "transferencia")
+    )
 
-    if request.method == "POST":
+    if modo not in {"transferencia", "pix"}:
+        mensagem = "Modo de transferência inválido."
+        modo = "transferencia"
+    elif request.method == "POST" and modo == "pix":
+        num_origem = request.form.get("conta_origem", "").strip()
+        chave_pix = request.form.get("chave_pix", "").strip()
+        origem = agencia.buscar_conta(num_origem)
+
+        if origem is None:
+            mensagem = "Conta de origem não encontrada."
+        elif not chave_pix:
+            mensagem = "Informe a chave Pix da conta de destino."
+        else:
+            destinos = [
+                conta
+                for ag in agencias
+                for conta in ag.listar_contas()
+                if isinstance(conta, ContaCorrente)
+                and conta.possuiChavePix(chave_pix)
+            ]
+
+            if not destinos:
+                mensagem = "Chave Pix não encontrada."
+            elif len(destinos) > 1:
+                mensagem = "A chave Pix está cadastrada em mais de uma conta."
+            else:
+                try:
+                    valor = float(request.form.get("valor", ""))
+                    if origem.transferencia_pix(valor, destinos[0]):
+                        mensagem = "Pix realizado com sucesso."
+                    else:
+                        mensagem = "Saldo insuficiente."
+                except ValueError as erro:
+                    mensagem = str(erro)
+    elif request.method == "POST":
         num_origem = request.form["conta_origem"].strip()
         num_destino = request.form["conta_destino"].strip()
         agencia_destino = encontrar_agencia(agencias, request.form["agencia_destino"])
@@ -456,7 +495,13 @@ def transferencia_w():
                 except ValueError as erro:
                     mensagem = str(erro)
 
-    return render_template("transferencia.html", mensagem=mensagem, agencia=agencia, agencias=agencias)
+    return render_template(
+        "transferencia.html",
+        mensagem=mensagem,
+        agencia=agencia,
+        agencias=agencias,
+        modo=modo,
+    )
 
 
 #Página da conta corrente: tarifa, extrato e chave Pix

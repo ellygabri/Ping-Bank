@@ -47,16 +47,22 @@ class Conta(ABC):
         self.__saldo = round(self.__saldo + valor, 2)
 
     @abstractmethod
-    def sacar(self, valor):
+    def sacar(self, valor, tipo_transacao="SAQUE"):
         pass
 
     def transferencia(self, valor, conta_destino):
+        return self._transferir(valor, conta_destino, "SAQUE", "DEPOSITO")
+
+    def transferencia_pix(self, valor, conta_destino):
+        return self._transferir(valor, conta_destino, "PIX_ENVIADO", "PIX_RECEBIDO")
+
+    def _transferir(self, valor, conta_destino, tipo_saida, tipo_entrada):
         if self.numero == conta_destino.numero:
             raise ValueError("As contas de origem e destino são a mesma.")
         self.validacao_valor(valor)
-        if not self.sacar(valor):
+        if not self.sacar(valor, tipo_saida):
             return False
-        conta_destino.depositar(valor)
+        conta_destino.depositar(valor, tipo_entrada)
         return True
 
     @abstractmethod
@@ -132,6 +138,9 @@ class ContaCorrente(Conta):
             return False
         self._chavesPix.append(chave)
         return True
+
+    def possuiChavePix(self, chave):
+        return isinstance(chave, str) and chave.strip() in self._chavesPix
 
     def tipo_conta(self):
         return "Corrente"

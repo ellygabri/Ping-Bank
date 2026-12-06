@@ -556,6 +556,68 @@ class TestesWeb(unittest.TestCase):
     def saldo(self, numero):
         return sistema.agencia.buscar_conta(numero).getSaldo
 
+    def test_pagina_transferencia_alterna_entre_formularios(self):
+        transferencia = self.pagina("/operacoes/transferencia")
+        self.assertIn('name = "conta_destino"', transferencia)
+        self.assertIn('name = "cpf"', transferencia)
+        self.assertNotIn('name = "chave_pix"', transferencia)
+
+        pix = self.pagina("/operacoes/transferencia?modo=pix")
+        self.assertIn('name = "chave_pix"', pix)
+        self.assertIn('name = "conta_origem"', pix)
+        self.assertIn('name = "valor"', pix)
+        self.assertNotIn('name = "conta_destino"', pix)
+        self.assertIn('class="botao botao-selecionado"', pix)
+        self.assertIn('disabled aria-pressed="true"', pix)
+
+    def test_pix_transfere_por_chave_e_registra_os_tipos_corretos(self):
+        resposta = self.web.post("/operacoes/transferencia", data={
+            "modo": "pix",
+            "conta_origem": "10001-2",
+            "chave_pix": "ana@email.com",
+            "valor": "25.50",
+        })
+
+        self.assertIn("Pix realizado com sucesso.", resposta.get_data(as_text=True))
+        origem = self.saldo("10001-2")
+        destino = self.saldo("10002-3")
+        self.assertEqual(origem, 974.5)
+        self.assertEqual(destino, 325.5)
+        transacao_saida = sistema.agencia.buscar_conta("10001-2").transacoes[-1]
+        transacao_entrada = sistema.agencia.buscar_conta("10002-3").transacoes[-1]
+        self.assertEqual(transacao_saida.getTipo, "PIX_ENVIADO")
+        self.assertEqual(transacao_saida.getValor, -25.5)
+        self.assertEqual(transacao_entrada.getTipo, "PIX_RECEBIDO")
+        self.assertEqual(transacao_entrada.getValor, 25.5)
+
+    def test_pix_com_chave_inexistente_nao_altera_saldos(self):
+        resposta = self.web.post("/operacoes/transferencia", data={
+            "modo": "pix",
+            "conta_origem": "10001-2",
+            "chave_pix": "inexistente@email.com",
+            "valor": "25.50",
+        })
+
+        self.assertIn("Chave Pix não encontrada.", resposta.get_data(as_text=True))
+        self.assertEqual(self.saldo("10001-2"), 1000.0)
+        self.assertEqual(self.saldo("10002-3"), 300.0)
+
+    def test_transferencia_tradicional_continua_funcionando(self):
+        resposta = self.web.post("/operacoes/transferencia", data={
+            "modo": "transferencia",
+            "conta_origem": "10001-2",
+            "cpf": ANA,
+            "conta_destino": "10002-3",
+            "agencia_destino": "0001",
+            "valor": "25.50",
+        })
+
+        self.assertIn("Transferência realizada com sucesso.", resposta.get_data(as_text=True))
+        self.assertEqual(self.saldo("10001-2"), 974.5)
+        self.assertEqual(self.saldo("10002-3"), 325.5)
+        self.assertEqual(sistema.agencia.buscar_conta("10001-2").transacoes[-1].getTipo, "SAQUE")
+        self.assertEqual(sistema.agencia.buscar_conta("10002-3").transacoes[-1].getTipo, "DEPOSITO")
+
     def test_painel_da_agencia(self):
         resposta = self.web.get("/agencia")
         texto = resposta.get_data(as_text=True)

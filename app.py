@@ -5,7 +5,7 @@ from dados import carregar_dados, salvar_dados
 from relatorio import ResumoBancario
 from clientes import Cliente, normalizar_cpf
 from agencias import Agencia, encontrar_agencia
-from contas import ContaCorrente, ContaPoupanca
+from contas import ContaCorrente, ContaPoupanca, HistoricoContaCliente
 import signal
 import sys
 
@@ -275,7 +275,16 @@ def cadastrar_conta_w():
                     raise ValueError("Tipo de conta inválido.")
 
                 if cliente.adicionar_conta(conta):
-                    return redirect(url_for("pagina_contas", mensagem="Conta cadastrada com sucesso."))
+                        cliente.historico.append(
+                            HistoricoContaCliente(
+                                conta.getSaldo,
+                                conta.getSaldo,
+                                conta.numero,
+                                type(conta).__name__,
+                                conta.transacoes
+                            )
+                    )
+                        return redirect(url_for("pagina_contas", mensagem="Conta cadastrada com sucesso."))
                 mensagem = "Já existe uma conta com esse número."
             except ValueError as erro:
                 mensagem = str(erro)

@@ -1,6 +1,7 @@
 from abc import ABC, abstractmethod
 from datetime import date
 from math import isfinite
+from clientes import Cliente
 
 class Conta(ABC):
 
@@ -90,7 +91,7 @@ class ContaCorrente(Conta):
 
     def _registrar(self, tipo, valor):
         self.transacoes.append(Transacao(tipo, valor, data = date.today().isoformat()))
-
+        
     def depositar(self, valor):
         super().depositar(valor)
         self._registrar("DEPOSITO", valor)
@@ -260,3 +261,27 @@ class Transacao:
     @property
     def getData(self):
         return self._data
+
+class HistoricoContaCliente:
+
+    def __init__(self, saldo_inicial, saldo_final, num_conta, tipo_conta, transacoes=None):
+        self._saldo_inicial = saldo_inicial
+        self._saldo_final = saldo_final
+        self._num_conta = num_conta
+        self._tipo_conta = tipo_conta
+        self.transacoes = transacoes
+    @property
+    def getSaldoInicial(self):
+        return self._saldo_inicial
+    @property
+    def getSaldoFinal(self):
+        return self._saldo_final
+    @getSaldoFinal.setter
+    def getSaldoFinal(self, saldo_recente):
+        self._saldo_final = saldo_recente #Na apresentação do histórico, atualizar o valor desse atributo
+    @property                             #com o "getSaldo" da conta, a fim de garantir fidelidade.
+    def getNumConta(self):
+        return self._num_conta
+    @property
+    def getTipoConta(self):
+        return self._tipo_conta

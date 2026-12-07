@@ -6,7 +6,7 @@ import tempfile
 
 from agencias import Agencia
 from clientes import Cliente
-from contas import ContaCorrente, ContaPoupanca, Transacao
+from contas import ContaCorrente, ContaPoupanca, Transacao, HistoricoContaCliente
 
 ARQUIVO_DADOS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dados_bancarios.json")
 
@@ -103,8 +103,16 @@ def carregar_dados(agencias=None, arquivo=None):
 
                 if conta is None:
                     cliente._contas_preservadas.append(dados_conta)
-                else:
-                    cliente.adicionar_conta(conta)
+                elif cliente.adicionar_conta(conta):
+                    cliente.historico.append(
+                        HistoricoContaCliente(
+                            conta.getSaldo,
+                            conta.getSaldo,
+                            conta.numero,
+                            type(conta).__name__,
+                            conta.transacoes
+                        )
+                    )
 
         resultado.append(agencia)
 

@@ -16,7 +16,7 @@ class Cliente:
         self.telefone = telefone
         self.email = email
         self.contas = []
-
+        self.historico = []
         #Não permite criar um cliente com CPF inválido
         if not self.validar_cpf():
             raise ValueError("CPF inválido.")

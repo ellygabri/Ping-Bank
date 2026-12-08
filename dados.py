@@ -3,6 +3,8 @@ import os
 import shutil
 import stat
 import tempfile
+from datetime import date
+from math import isfinite
 
 from agencias import Agencia
 from clientes import Cliente
@@ -14,7 +16,7 @@ TIPO_CORRENTE = "ContaCorrente"
 TIPO_POUPANCA = "ContaPoupanca"
 
 
-# JSON -> objetos (chamado UMA vez, quando o sistema inicia)
+# JSON chamado UMA vez quando o sistema inicia
 def _ler_json(arquivo):
     """Devolve a lista de agências do arquivo, ou None se ele não existe ou não pode ser lido."""
     if not os.path.exists(arquivo):
@@ -28,7 +30,7 @@ def _ler_json(arquivo):
         return dados
     except (json.JSONDecodeError, ValueError) as erro:
         # Guarda uma cópia do arquivo ruim: o salvamento final vai sobrescrevê-lo
-        copia = arquivo + ".corrompido"
+        copia = os.fspath(arquivo) + ".corrompido"
         shutil.copy2(arquivo, copia)
         print(f"Aviso: {arquivo} não pôde ser lido ({erro}). Cópia guardada em {copia}. Iniciando vazio.")
         return None
@@ -46,7 +48,6 @@ def _criar_conta(dados_conta, agencia):
 
     elif tipo == TIPO_CORRENTE:
         conta = ContaCorrente(numero, saldo, dados_conta.get("tarifaMensal", 0.0))
-        # O construtor da ContaCorrente ainda não recebe estes dados
         conta._limiteChequeEspecial = dados_conta.get("limiteChequeEspecial", conta._limiteChequeEspecial)
         conta._chavesPix = list(dados_conta.get("chavesPix", []))
 
@@ -54,33 +55,56 @@ def _criar_conta(dados_conta, agencia):
         return None
 
     conta.agencia = agencia
-    conta.transacoes = [
-    Transacao(item["tipo"], item["valor"], item.get("data"))
-    for item in dados_conta.get("transacoes", [])
-]
+    transacoes = dados_conta.get("transacoes", [])
+    if not isinstance(transacoes, list):
+        raise ValueError("Histórico deve ser uma lista.")
+    # Se uma transação estiver inválida, preservar a conta original inteira,
+    # evitando reconstruir um histórico incompleto ou inventar datas.
+    for item in transacoes:
+        if not isinstance(item, dict):
+            raise ValueError("Transação inválida.")
+        tipo, valor, data = item["tipo"], item["valor"], item["data"]
+        if not isinstance(tipo, str) or not tipo.strip():
+            raise ValueError("Tipo de transação inválido.")
+        if isinstance(valor, bool) or not isinstance(valor, (int, float)) or not isfinite(valor):
+            raise ValueError("Valor de transação inválido.")
+        date.fromisoformat(data)
+        conta.transacoes.append(Transacao(tipo, valor, data))
     return conta
 
 
 def carregar_dados(agencias=None, arquivo=None):
     """Lê o JSON e recria todos os objetos: Agencia -> Cliente -> Conta.
-    Deve ser chamado só na inicialização. Retorna a lista de agências; se uma lista
+    Retorna a lista de agências; se uma lista
     for passada em `agencias`, ela é esvaziada e preenchida.
     Arquivo ausente ou ilegível resulta em lista vazia (sem erro).
     """
     arquivo = arquivo or ARQUIVO_DADOS
     resultado = agencias if agencias is not None else []
-    resultado.clear()
-
     dados = _ler_json(arquivo)
     if dados is None:
+        resultado.clear()
         return resultado
 
+    # Carrega em uma lista temporária: um erro estrutural não destrói o estado anterior.
+    novas_agencias = []
+    numeros_agencias = set()
     for dados_agencia in dados:
+        if not isinstance(dados_agencia, dict) or "numero" not in dados_agencia:
+            raise ValueError("Agência inválida no JSON.")
+        numero = str(dados_agencia["numero"]).strip()
+        if not numero or numero in numeros_agencias:
+            raise ValueError("Número de agência vazio ou duplicado no JSON.")
+        numeros_agencias.add(numero)
+        if not isinstance(dados_agencia.get("clientes", []), list):
+            raise ValueError("Clientes da agência devem formar uma lista.")
         agencia = Agencia(dados_agencia["numero"], dados_agencia.get("nome", ""), dados_agencia.get("endereco", ""))
         agencia._registros_preservados = []
 
         for dados_cliente in dados_agencia.get("clientes", []):
             try:
+                if not isinstance(dados_cliente, dict) or not isinstance(dados_cliente.get("contas", []), list):
+                    raise ValueError("Cadastro de cliente inválido.")
                 cliente = Cliente(dados_cliente["nome"], dados_cliente["cpf"],
                                   dados_cliente["telefone"], dados_cliente["email"])
             except (KeyError, ValueError, TypeError, AttributeError) as erro:
@@ -91,19 +115,24 @@ def carregar_dados(agencias=None, arquivo=None):
             cliente._contas_preservadas = []
 
             if not agencia.adicionar_cliente(cliente):
-                agencia._registros_preservados.append(dados_cliente)  # CPF repetido na agência
+                agencia._registros_preservados.append(dados_cliente)  
                 continue
 
             for dados_conta in dados_cliente.get("contas", []):
                 try:
+                    if not isinstance(dados_conta, dict):
+                        raise ValueError("Conta inválida.")
                     conta = _criar_conta(dados_conta, agencia)
-                except (KeyError, ValueError, TypeError) as erro:
+                    if conta is not None and not conta.numero:
+                        raise ValueError("Número de conta vazio.")
+                except (KeyError, ValueError, TypeError, AttributeError, OverflowError) as erro:
                     print(f"Aviso: conta ignorada ({erro}); será mantida no arquivo.")
                     conta = None
 
-                if conta is None:
+                if conta is None or not agencia.adicionar_conta(cliente, conta):
                     cliente._contas_preservadas.append(dados_conta)
-                elif cliente.adicionar_conta(conta):
+                    print(f"Aviso: conta não carregada na agência {agencia.numero}; registro preservado.")
+                else:
                     cliente.historico.append(
                         HistoricoContaCliente(
                             conta.getSaldo,
@@ -114,14 +143,15 @@ def carregar_dados(agencias=None, arquivo=None):
                         )
                     )
 
-        resultado.append(agencia)
+        novas_agencias.append(agencia)
 
+    resultado[:] = novas_agencias
     return resultado
 
 
 # objetos -> JSON (chamado UMA vez, quando o sistema encerra)
 def _formatar_cpf(cpf):
-    # O arquivo guarda o CPF como 000.000.000-00; o Cliente guarda só os números
+    # O arquivo guarda o CPF como 000.000.000-00 já o Cliente guarda só os números
     if len(cpf) == 11 and cpf.isdigit():
         return f"{cpf[:3]}.{cpf[3:6]}.{cpf[6:9]}-{cpf[9:]}"
     return cpf
@@ -209,10 +239,20 @@ def salvar_dados(agencias, arquivo=None):
     fd, caminho_tmp = tempfile.mkstemp(dir=pasta, suffix=".tmp")
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="\r\n") as f:
-            json.dump(dados, f, indent=2, ensure_ascii=False)
+            json.dump(dados, f, indent=2, ensure_ascii=False, allow_nan=False)
         os.chmod(caminho_tmp, permissao)
         os.replace(caminho_tmp, arquivo)
     except Exception:
         if os.path.exists(caminho_tmp):
             os.remove(caminho_tmp)
         raise
+
+
+def carregar_dados_bancarios(nome_arquivo=ARQUIVO_DADOS):
+    """Interface sugerida no notebook; retorna objetos Agencia."""
+    return carregar_dados(arquivo=nome_arquivo)
+
+
+def salvar_dados_bancarios(agencias, nome_arquivo=ARQUIVO_DADOS):
+    """Interface sugerida no notebook; recebe todas as agências em memória."""
+    return salvar_dados(agencias, arquivo=nome_arquivo)

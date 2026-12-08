@@ -43,7 +43,7 @@ class Conta(ABC):
             raise ValueError("Saldo insuficiente.")
         return True
 
-    def depositar(self, valor):
+    def depositar(self, valor, tipo_transacao="DEPOSITO"):
         self.validacao_valor(valor)
         self.__saldo = round(self.__saldo + valor, 2)
 
@@ -92,9 +92,9 @@ class ContaCorrente(Conta):
     def _registrar(self, tipo, valor):
         self.transacoes.append(Transacao(tipo, valor, data = date.today().isoformat()))
         
-    def depositar(self, valor):
+    def depositar(self, valor, tipo_transacao="DEPOSITO"):
         super().depositar(valor)
-        self._registrar("DEPOSITO", valor)
+        self._registrar(tipo_transacao, valor)
 
     def validacao_saida(self, valor):
         return valor <= self.getSaldo
@@ -109,7 +109,7 @@ class ContaCorrente(Conta):
             return False
         return True
 
-    def sacar(self, valor):
+    def sacar(self, valor, tipo_transacao="SAQUE"):
         try:
             self.validacao_valor(valor)
         except (ValueError, TypeError):
@@ -118,7 +118,7 @@ class ContaCorrente(Conta):
         if not self._debitar(valor):
             return False
 
-        self._registrar("SAQUE", valor)
+        self._registrar(tipo_transacao, valor)
         return True
 
     def cobrarTarifaMensal(self):
@@ -153,10 +153,17 @@ class ContaPoupanca(Conta):
 
     def __init__(self, numero, saldo, taxa_rendimento=TAXA_RENDIMENTO_PADRAO, agencia=None):
         super().__init__(numero, saldo, agencia)
-        if taxa_rendimento < 0:
-            raise ValueError("Taxa de rendimento inválida.")
         self.taxa_rendimento = taxa_rendimento
-        self.transacoes = []
+
+    @property
+    def taxa_rendimento(self):
+        return self._taxa_rendimento
+
+    @taxa_rendimento.setter
+    def taxa_rendimento(self, valor):
+        if isinstance(valor, bool) or not isinstance(valor, (int, float)) or not isfinite(valor) or valor < 0:
+            raise ValueError("Taxa de rendimento inválida.")
+        self._taxa_rendimento = valor
 
     def __str__(self):
         return f"""
@@ -174,8 +181,6 @@ class ContaPoupanca(Conta):
 
     @taxaRendimento.setter
     def taxaRendimento(self, valor):
-        if valor < 0:
-            raise ValueError("Taxa de rendimento inválida.")
         self.taxa_rendimento = valor
 
     def _registrar(self, tipo, valor):
@@ -186,12 +191,12 @@ class ContaPoupanca(Conta):
         if type(meses) != int or meses < 1:
             raise ValueError("Quantidade de meses inválida.")
 
-    def depositar(self, valor):
+    def depositar(self, valor, tipo_transacao="DEPOSITO"):
         super().depositar(valor)
         self.getSaldo = round(self.getSaldo, 2)
-        self._registrar("DEPOSITO", valor)
+        self._registrar(tipo_transacao, valor)
 
-    def sacar(self, valor):
+    def sacar(self, valor, tipo_transacao="SAQUE"):
         """Saca `valor`. Retorna True se sacou e False se o valor é inválido ou maior
         que o saldo (a poupança nunca fica negativa e não tem cheque especial)."""
         try:
@@ -201,14 +206,14 @@ class ContaPoupanca(Conta):
             return False
 
         self.getSaldo = round(self.getSaldo - valor, 2)
-        self._registrar("SAQUE", valor)
+        self._registrar(tipo_transacao, valor)
         return True
 
     def aplicar_rendimento(self, meses=1):
         """Credita o rendimento (juros simples) de `meses` meses e devolve o valor rendido."""
         self._validar_meses(meses)
 
-        rendimento = round(self.getSaldo * self.taxa_rendimento * meses, 2)
+        rendimento = self.consultar_projecao_rendimento(meses)
 
         # conta zerada simplesmente não rende
         if rendimento > 0:
@@ -220,7 +225,13 @@ class ContaPoupanca(Conta):
     def consultar_projecao_rendimento(self, meses):
         """Quanto a conta renderia em `meses` meses, SEM alterar o saldo."""
         self._validar_meses(meses)
-        return round(self.getSaldo * self.taxa_rendimento * meses, 2)
+        try:
+            rendimento = self.getSaldo * self.taxa_rendimento * meses
+            if not isfinite(rendimento) or not isfinite(self.getSaldo + rendimento):
+                raise ValueError("Rendimento fora do limite numérico.")
+        except OverflowError as erro:
+            raise ValueError("Rendimento fora do limite numérico.") from erro
+        return round(rendimento, 2)
 
     def resgate_total(self):
         """Retira todo o saldo da poupança e devolve o valor resgatado."""
@@ -245,7 +256,7 @@ class Transacao:
 
     def __init__(self, tipo, valor, data=None):
         self._tipo = tipo.upper().strip()
-        if self._tipo in {"PAGAMENTO", "PIX_ENVIADO", "SAQUE"}:
+        if self._tipo in {"PAGAMENTO", "PIX_ENVIADO", "SAQUE", "TARIFA"}:
             self._valor = -abs(valor)
         else:
             self._valor = valor

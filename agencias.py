@@ -43,7 +43,7 @@ class Agencia:
         if cliente is None:
             return -1
 
-        if len(_contas_do_cliente(cliente)) > 0:
+        if _contas_do_cliente(cliente) or getattr(cliente, "_contas_preservadas", []):
             return 0
 
         self.clientes.remove(cliente)
@@ -70,6 +70,17 @@ class Agencia:
             todas.extend(_contas_do_cliente(cliente))
 
         return tuple(todas)
+
+    def adicionar_conta(self, cliente, conta):
+        """Vincula uma conta a um único titular desta agência."""
+        if cliente not in self.clientes or self.buscar_conta(conta.numero) is not None:
+            return False
+        if conta.agencia is not None and conta.agencia is not self:
+            return False
+        if not cliente.adicionar_conta(conta):
+            return False
+        conta.agencia = self
+        return True
 
     def listar_contas(self):
         return list(self.contas)
@@ -148,9 +159,17 @@ def proximo_numero_conta(agencias):
     maior_base = 10000
 
     for agencia in agencias:
-        for conta in agencia.contas:
+        numeros = [conta.numero for conta in agencia.contas]
+        # Não reutilizar números de registros preservados no JSON.
+        registros = list(getattr(agencia, "_registros_preservados", []))
+        for cliente in agencia.listar_clientes():
+            numeros.extend(c.get("numero", "") for c in getattr(cliente, "_contas_preservadas", []) if isinstance(c, dict))
+        for registro in registros:
+            if isinstance(registro, dict) and isinstance(registro.get("contas"), list):
+                numeros.extend(c.get("numero", "") for c in registro["contas"] if isinstance(c, dict))
+        for numero in numeros:
             try:
-                base = int(str(conta.numero).split("-")[0])
+                base = int(str(numero).split("-")[0])
             except ValueError:
                 continue
 

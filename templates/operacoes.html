@@ -10,8 +10,12 @@
         Realize operações nas contas do PING BANK.
     </p>
 </section>
+{% include 'conta_ativa.html' %}
 
 <div class = "acoes-pagina">
+
+    <a href="{{ url_for('extrato_w') }}" class="botao">Consultar extrato</a>
+    <a href="{{ url_for('transferencia_w', modo='pix') }}" class="botao">Enviar Pix</a>
 
     <a href = "{{url_for('consultar_saldo_w')}}" class = "botao">
         Consultar saldo

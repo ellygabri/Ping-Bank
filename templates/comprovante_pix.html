@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<article class="secao-informacoes comprovante-pix">
+    <h2>Pix realizado com sucesso</h2>
+    <p>Comprovante demonstrativo do Ping Bank. Válido apenas na simulação acadêmica.</p>
+    {% include "dados_pix.html" %}
+    <dl class="dados-pix">
+        <dt>Data e horário</dt><dd>{{ pix.horario }}</dd>
+        <dt>Identificador interno</dt><dd>{{ pix.identificador }}</dd>
+    </dl>
+    <div class="acoes-pagina acoes-comprovante">
+        <a href="{{ url_for('pagina_operacoes') }}" class="botao botao-secundario">Voltar às operações</a>
+        <a href="{{ url_for('transferencia_w', modo='pix') }}" class="botao">Realizar outro Pix</a>
+        <button type="button" class="botao botao-secundario" onclick="window.print()">Imprimir ou salvar</button>
+    </div>
+</article>
+{% endblock %}

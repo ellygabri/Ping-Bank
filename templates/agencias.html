@@ -28,7 +28,7 @@
 
     <div class="card">
         <h3>Montante</h3>
-        <p class="valor-card">R$ {{ "%.2f"|format(montante) }}</p>
+        <p class="valor-card">{{ montante|moeda }}</p>
     </div>
 </section>
 

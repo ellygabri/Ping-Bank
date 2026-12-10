@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<section class="titulo-pagina">
+    <h2>Selecionar conta</h2>
+    <p>Simulação acadêmica. A seleção da conta serve apenas para esta demonstração.</p>
+</section>
+
+{% if mensagem %}<p class="mensagem" role="status">{{ mensagem }}</p>{% endif %}
+
+<form method="post" class="formulario">
+    <div class="grupo-formulario">
+        <label for="cpf">CPF do cliente</label>
+        <input id="cpf" name="cpf" type="text" placeholder="000.000.000-00" required>
+    </div>
+    <button type="submit" name="acao" value="cpf" class="botao">Buscar por CPF</button>
+</form>
+
+<form method="post" class="formulario">
+    <div class="grupo-formulario">
+        <label for="numero">Número da conta</label>
+        <input id="numero" name="numero" type="text" required>
+    </div>
+    <button type="submit" name="acao" value="numero" class="botao">Buscar por conta</button>
+</form>
+
+{% if contas %}
+<section class="secao-informacoes">
+    <h2>Contas encontradas</h2>
+    {% for conta in contas %}
+    <form method="post" class="formulario">
+        <p>{{ conta._titular.nome }} · Agência {{ conta.agencia.numero }} — {{ conta.agencia.nome }} · {{ conta.tipo_conta() }} {{ conta.numero }}</p>
+        <input type="hidden" name="agencia" value="{{ conta.agencia.numero }}">
+        <input type="hidden" name="numero" value="{{ conta.numero }}">
+        <button type="submit" name="acao" value="selecionar" class="botao">Usar conta {{ conta.numero }}</button>
+    </form>
+    {% endfor %}
+</section>
+{% endif %}
+{% endblock %}

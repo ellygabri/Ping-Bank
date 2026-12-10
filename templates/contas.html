@@ -89,7 +89,7 @@
                     </td>
 
                     <td>
-                        R$ {{ "%.2f"|format(conta.getSaldo) }}
+                        {{ conta.getSaldo|moeda }}
                     </td>
 
                 </tr>

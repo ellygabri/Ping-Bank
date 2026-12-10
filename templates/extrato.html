@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<section class="titulo-pagina">
+    <h2>Extrato</h2>
+</section>
+{% include "conta_ativa.html" %}
+<section class="secao-informacoes">
+    {% if extrato %}
+    <div class="tabela-container">
+        <table>
+            <thead><tr><th>Data</th><th>Tipo</th><th>Valor</th></tr></thead>
+            <tbody>
+                {% for transacao in extrato %}
+                <tr>
+                    <td>{{ transacao.getData[8:10] }}/{{ transacao.getData[5:7] }}/{{ transacao.getData[:4] }}</td>
+                    <td>{{ transacao.getTipo }}</td>
+                    <td>{{ transacao.getValor|moeda }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p>Nenhuma transação registrada.</p>
+    {% endif %}
+    <a href="{{ url_for('pagina_operacoes') }}" class="botao botao-secundario">Voltar às operações</a>
+</section>
+{% endblock %}

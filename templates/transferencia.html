@@ -9,8 +9,12 @@
     <p>
         Transfira um valor entre duas contas do PING BANK.
     </p>
-<p>Agência em uso: {{ agencia.numero }} — {{ agencia.nome }}</p>
 </section>
+{% include 'conta_ativa.html' %}
+
+{% for aviso in get_flashed_messages() %}
+<p class="mensagem" role="status">{{ aviso }}</p>
+{% endfor %}
 
 {% if mensagem %}
 
@@ -48,13 +52,6 @@
 
         {% if modo == "pix" %}
         <div class = "grupo-formulario">
-            <label for = "conta_origem">
-                Conta de origem
-            </label>
-            <input type = "text" id = "conta_origem" name = "conta_origem" required>
-        </div>
-
-        <div class = "grupo-formulario">
             <label for = "chave_pix">
                 Chave Pix da conta de destino
             </label>
@@ -70,23 +67,13 @@
 
         <div class = "acoes-formulario">
             <button type = "submit" class = "botao">
-                Enviar PIX
+                Conferir Pix
             </button>
             <a href = "{{url_for('pagina_operacoes')}}" class = "botao botao-secundario">
                 Voltar
             </a>
         </div>
         {% else %}
-        <div class = "grupo-formulario">
-            <label for = "conta_origem">Conta de origem</label>
-            <input type = "text" id = "conta_origem" name = "conta_origem" required>
-        </div>
-
-        <div class = "grupo-formulario">
-            <label for = "cpf">CPF do titular da conta de origem</label>
-            <input type = "text" id = "cpf" name = "cpf" required>
-        </div>
-
         <div class = "grupo-formulario">
             <label for = "conta_destino">Conta de destino</label>
             <input type = "text" id = "conta_destino" name = "conta_destino" required>
@@ -96,7 +83,7 @@
             <label for = "agencia_destino">Agência de destino</label>
             <select id = "agencia_destino" name = "agencia_destino" required>
                 {% for ag in agencias %}
-                <option value="{{ ag.numero }}" {% if ag.numero == agencia.numero %}selected{% endif %}>{{ ag.numero }} - {{ ag.nome }}</option>
+                <option value="{{ ag.numero }}" {% if ag.numero == g.conta_ativa.agencia.numero %}selected{% endif %}>{{ ag.numero }} - {{ ag.nome }}</option>
                 {% endfor %}
             </select>
         </div>

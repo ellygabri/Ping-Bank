@@ -1,69 +1,12 @@
 {% extends "base.html" %}
-
 {% block conteudo %}
-
-<section class = "titulo-pagina">
-
-    <h2> Consultar saldo </h2>
-
-    <p>
-        Informe os dados da conta.
-    </p>
-
-<p>Agência em uso: {{ agencia.numero }} — {{ agencia.nome }}</p>
+<section class="titulo-pagina">
+    <h2>Consultar saldo</h2>
 </section>
-
-{% if mensagem %}
-
-<div class = "mensagem">
-    {{mensagem}}
-</div>
-
-{% endif %}
-
-<section class = "formulario-container">
-
-    <form method = "post" class = "formulario">
-
-        <div class = "grupo-formulario">
-
-            <label for = "num_conta">
-                Número da conta
-            </label>
-
-            <input
-                type = "text"
-                id = "num_conta"
-                name = "num_conta"
-                required
-            >
-        </div>
-
-        <div class = "acoes-formulario">
-
-            <button type = "submit" class = "botao">
-                Consultar
-            </button>
-
-            <a href = "{{url_for('pagina_operacoes')}}" class = "botao botao-secundario">
-                Voltar
-            </a>
-
-        </div>
-    </form>
+{% include "conta_ativa.html" %}
+<section class="secao-informacoes">
+    <h2>Saldo atual</h2>
+    <p class="valor-card">{{ saldo|moeda }}</p>
+    <a href="{{ url_for('pagina_operacoes') }}" class="botao botao-secundario">Voltar às operações</a>
 </section>
-
-{% if saldo is not none %}
-
-<section class = "secao-informacoes resultado-cliente">
-
-    <h2> Saldo atual </h2>
-
-    <p class = "valor-card">
-        R$ {{ "%.2f"|format(saldo) }}
-    </p>
-</section>
-
-{% endif %}
-
 {% endblock %}

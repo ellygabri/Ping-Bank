@@ -5,23 +5,15 @@
     <h2>Poupança</h2>
     <p>Aplique o rendimento, consulte a projeção ou faça o resgate total de uma conta poupança.</p>
 </section>
+{% include 'conta_ativa.html' %}
 
 {% if mensagem %}
 <div class="mensagem">{{ mensagem }}</div>
 {% endif %}
 
+{% if conta_poupanca %}
 <section class="formulario-container">
     <form method="post" class="formulario">
-        <div class="grupo-formulario">
-            <label for="num_conta">Número da conta</label>
-            <input type="text" id="num_conta" name="num_conta" placeholder="Ex.: 10021-4" required>
-        </div>
-
-        <div class="grupo-formulario">
-            <label for="cpf">CPF do titular</label>
-            <input type="text" id="cpf" name="cpf" required>
-        </div>
-
         <div class="grupo-formulario">
             <label for="meses_decorridos">Meses (para rendimento e projeção)</label>
             <input type="number" id="meses_decorridos" name="meses_decorridos" min="1">
@@ -35,6 +27,7 @@
         </div>
     </form>
 </section>
+{% endif %}
 
 {% if resultado %}
 <section class="secao-informacoes resultado-cliente">
@@ -46,8 +39,8 @@
     <h2>Rendimento creditado</h2>
     {% endif %}
 
-    <p class="valor-card">R$ {{ resultado.valor }}</p>
-    <p><strong>Saldo da conta:</strong> R$ {{ resultado.saldo }}</p>
+    <p class="valor-card">{{ resultado.valor|moeda }}</p>
+    <p><strong>Saldo da conta:</strong> {{ resultado.saldo|moeda }}</p>
 </section>
 {% endif %}
 
@@ -72,9 +65,9 @@
                 <tr>
                     <td>{{ conta.numero }}</td>
                     <td>{{ conta.titular }}</td>
-                    <td>{{ conta.cpf }}</td>
-                    <td>R$ {{ conta.saldo }}</td>
-                    <td>{{ conta.taxa }}%</td>
+                    <td>{{ conta.cpf|cpf }}</td>
+                    <td>{{ conta.saldo|moeda }}</td>
+                    <td>{{ "%.2f"|format(conta.taxa)|replace(".", ",") }}%</td>
                 </tr>
                 {% endfor %}
             </tbody>

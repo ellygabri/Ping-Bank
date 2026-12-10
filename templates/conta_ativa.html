@@ -1,0 +1,6 @@
+<section class="secao-informacoes conta-ativa" aria-label="Conta ativa">
+    <p><strong>Conta ativa:</strong> {{ g.conta_ativa.tipo_conta() }} {{ g.conta_ativa.numero }}</p>
+    <p><strong>Titular:</strong> {{ g.titular_ativo.nome }}</p>
+    <p><strong>Agência:</strong> {{ g.conta_ativa.agencia.numero }} — {{ g.conta_ativa.agencia.nome }}</p>
+    <a href="{{ url_for('selecionar_conta') }}" class="botao botao-secundario">Trocar de conta</a>
+</section>

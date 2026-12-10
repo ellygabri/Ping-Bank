@@ -324,6 +324,16 @@ box-shadow: 0 2px 8px rgba(0,0,0,0.08);
 }
 
 @media (max-width: 900px) {
+.cabecalho {
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.menu-navegacao {
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
 .atalhos-inicio {
 grid-template-columns: repeat(2, 1fr);
 }
@@ -333,4 +343,42 @@ grid-template-columns: repeat(2, 1fr);
 .atalhos-inicio {
 grid-template-columns: 1fr;
 }
+}
+
+.conta-ativa {
+    margin-bottom: 20px;
+}
+
+.conta-ativa .botao {
+    margin-top: 12px;
+}
+
+.dados-pix {
+    margin: 20px 0;
+    overflow-wrap: anywhere;
+}
+
+.dados-pix dt {
+    font-weight: bold;
+}
+
+.dados-pix dd {
+    margin-bottom: 12px;
+}
+
+.comprovante-pix {
+    max-width: 640px;
+    margin: 0 auto;
+}
+
+@media print {
+    body:has(.comprovante-pix) .cabecalho,
+    body:has(.comprovante-pix) .rodape,
+    .acoes-comprovante {
+        display: none;
+    }
+
+    .comprovante-pix {
+        box-shadow: none;
+    }
 }

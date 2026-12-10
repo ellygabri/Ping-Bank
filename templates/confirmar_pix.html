@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<section class="secao-informacoes">
+    <h2>Confira o destinatário</h2>
+    <p>Pix demonstrativo. O valor será movimentado somente após a confirmação.</p>
+    {% include "dados_pix.html" %}
+    <form method="post" action="{{ url_for('confirmar_pix') }}" class="acoes-formulario">
+        <input type="hidden" name="codigo" value="{{ codigo }}">
+        <button type="submit" name="acao" value="confirmar" class="botao">Confirmar Pix</button>
+        <button type="submit" name="acao" value="cancelar" class="botao botao-secundario">Cancelar</button>
+    </form>
+</section>
+{% endblock %}

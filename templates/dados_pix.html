@@ -1,0 +1,8 @@
+<dl class="dados-pix">
+    <dt>Valor</dt><dd class="valor-card">{{ pix.valor|moeda }}</dd>
+    <dt>Destinatário</dt><dd>{{ pix.destinatario }}</dd>
+    <dt>CPF do destinatário</dt><dd>{{ pix.cpf_destino }}</dd>
+    <dt>Chave Pix</dt><dd>{{ pix.chave }}</dd>
+    <dt>Instituição</dt><dd>Ping Bank</dd>
+    <dt>Origem</dt><dd>{{ pix.origem }} · Agência {{ pix.agencia_origem }} · Conta {{ pix.conta_origem }}</dd>
+</dl>

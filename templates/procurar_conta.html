@@ -85,7 +85,7 @@
 
     <p>
         <strong>Saldo:</strong>
-        R$ {{ "%.2f"|format(conta.getSaldo) }}
+        {{ conta.getSaldo|moeda }}
     </p>
 
 

@@ -1,5 +1,4 @@
-from clientes import normalizar_cpf
-
+from clientes import Cliente, normalizar_cpf
 
 def _contas_do_cliente(cliente):
     return cliente.get_contas()
@@ -30,10 +29,21 @@ class Agencia:
             if cliente is None:
                 raise ValueError("Cliente não encontrado para o CPF informado.")
 
+        if not isinstance(cliente, Cliente) or cliente._agencia is not None:
+            return False
         if self.buscar_cliente(cliente.cpf) is not None:
             return False
 
+        for conta in cliente.get_contas():
+            if conta.agencia is not None and conta.agencia is not self:
+                return False
+            if self.buscar_conta(conta.numero) is not None:
+                return False
+
         self.clientes.append(cliente)
+        cliente._agencia = self
+        for conta in cliente.get_contas():
+            conta.agencia = self
         return True
 
     def remover_cliente(self, cpf):
@@ -47,10 +57,11 @@ class Agencia:
             return 0
 
         self.clientes.remove(cliente)
+        cliente._agencia = None
         return 1
 
     def buscar_cliente(self, cpf):
-        cpf = normalizar_cpf(str(cpf).strip())
+        cpf = normalizar_cpf(cpf)
 
         for cliente in self.clientes:
             if cliente.cpf == cpf:
@@ -73,14 +84,9 @@ class Agencia:
 
     def adicionar_conta(self, cliente, conta):
         """Vincula uma conta a um único titular desta agência."""
-        if cliente not in self.clientes or self.buscar_conta(conta.numero) is not None:
+        if cliente not in self.clientes:
             return False
-        if conta.agencia is not None and conta.agencia is not self:
-            return False
-        if not cliente.adicionar_conta(conta):
-            return False
-        conta.agencia = self
-        return True
+        return cliente.adicionar_conta(conta)
 
     def listar_contas(self):
         return list(self.contas)

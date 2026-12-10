@@ -1,11 +1,9 @@
 import json
 import os
-import shutil
 import stat
 import tempfile
 from datetime import date
 from math import isfinite
-
 from agencias import Agencia
 from clientes import Cliente
 from contas import ContaCorrente, ContaPoupanca, Transacao, HistoricoContaCliente
@@ -16,24 +14,33 @@ TIPO_CORRENTE = "ContaCorrente"
 TIPO_POUPANCA = "ContaPoupanca"
 
 
-# JSON chamado UMA vez quando o sistema inicia
+# Lê o banco na abertura e verifica o arquivo existente antes do salvamento.
 def _ler_json(arquivo):
-    """Devolve a lista de agências do arquivo, ou None se ele não existe ou não pode ser lido."""
-    if not os.path.exists(arquivo):
-        return None
-
     try:
         with open(arquivo, "r", encoding="utf-8") as f:
             dados = json.load(f)
-        if not isinstance(dados, list):
-            raise ValueError("a raiz do arquivo deveria ser uma lista de agências")
-        return dados
-    except (json.JSONDecodeError, ValueError) as erro:
-        # Guarda uma cópia do arquivo ruim: o salvamento final vai sobrescrevê-lo
-        copia = os.fspath(arquivo) + ".corrompido"
-        shutil.copy2(arquivo, copia)
-        print(f"Aviso: {arquivo} não pôde ser lido ({erro}). Cópia guardada em {copia}. Iniciando vazio.")
+    except FileNotFoundError:
         return None
+    except (OSError, ValueError) as erro:
+        raise ValueError(f"Não foi possível ler o banco em {arquivo}: {erro}") from erro
+
+    if not isinstance(dados, list):
+        raise ValueError(f"A raiz de {arquivo} deve ser uma lista de agências.")
+
+    numeros_agencias = set()
+    for dados_agencia in dados:
+        if not isinstance(dados_agencia, dict) or "numero" not in dados_agencia:
+            raise ValueError(f"Agência inválida em {arquivo}.")
+        numero = str(dados_agencia["numero"]).strip()
+        if not numero or numero in numeros_agencias:
+            raise ValueError(f"Número de agência vazio ou duplicado em {arquivo}.")
+        numeros_agencias.add(numero)
+        if not isinstance(dados_agencia.get("nome", ""), str) or not isinstance(dados_agencia.get("endereco", ""), str):
+            raise ValueError(f"Nome ou endereço de agência inválido em {arquivo}.")
+        if not isinstance(dados_agencia.get("clientes", []), list):
+            raise ValueError(f"Clientes da agência devem formar uma lista em {arquivo}.")
+
+    return dados
 
 
 def _criar_conta(dados_conta, agencia):
@@ -74,10 +81,10 @@ def _criar_conta(dados_conta, agencia):
 
 
 def carregar_dados(agencias=None, arquivo=None):
-    """Lê o JSON e recria todos os objetos: Agencia -> Cliente -> Conta.
+    """Lê o JSON e recria todos os objetos: Agencia -> Cliente -> Conta -> Transacao.
     Retorna a lista de agências; se uma lista
     for passada em `agencias`, ela é esvaziada e preenchida.
-    Arquivo ausente ou ilegível resulta em lista vazia (sem erro).
+    Arquivo ausente resulta em lista vazia. Arquivo inválido ou ilegível interrompe a carga.
     """
     arquivo = arquivo or ARQUIVO_DADOS
     resultado = agencias if agencias is not None else []
@@ -88,16 +95,7 @@ def carregar_dados(agencias=None, arquivo=None):
 
     # Carrega em uma lista temporária: um erro estrutural não destrói o estado anterior.
     novas_agencias = []
-    numeros_agencias = set()
     for dados_agencia in dados:
-        if not isinstance(dados_agencia, dict) or "numero" not in dados_agencia:
-            raise ValueError("Agência inválida no JSON.")
-        numero = str(dados_agencia["numero"]).strip()
-        if not numero or numero in numeros_agencias:
-            raise ValueError("Número de agência vazio ou duplicado no JSON.")
-        numeros_agencias.add(numero)
-        if not isinstance(dados_agencia.get("clientes", []), list):
-            raise ValueError("Clientes da agência devem formar uma lista.")
         agencia = Agencia(dados_agencia["numero"], dados_agencia.get("nome", ""), dados_agencia.get("endereco", ""))
         agencia._registros_preservados = []
 
@@ -214,9 +212,11 @@ def salvar_dados(agencias, arquivo=None):
     no arquivo e as demais agências já gravadas são preservadas.
     """
     arquivo = arquivo or ARQUIVO_DADOS
+    # Um arquivo inválido deve permanecer intacto, mesmo em um salvamento direto.
+    dados_existentes = _ler_json(arquivo)
 
     if isinstance(agencias, Agencia):
-        dados = list(_ler_json(arquivo) or [])
+        dados = dados_existentes if dados_existentes is not None else []
         novo = _agencia_para_dict(agencias)
 
         encontrada = False

@@ -1,16 +1,27 @@
 from abc import ABC, abstractmethod
 from datetime import date
 from math import isfinite
-from clientes import Cliente
+
+
+def _numero_finito(valor):
+    if isinstance(valor, bool) or not isinstance(valor, (int, float)):
+        return False
+
+    try:
+        return isfinite(valor)
+    except OverflowError:
+        return False
+
 
 class Conta(ABC):
 
     def __init__(self, numero, saldo, agencia=None):
-        if not isfinite(saldo) or saldo < 0:
+        if not _numero_finito(saldo) or saldo < 0:
             raise ValueError("Saldo inicial inválido.")
         self.__saldo = round(saldo, 2)
         self.__numero = str(numero).strip()
         self.agencia = agencia
+        self._titular = None
         self.transacoes = []
 
     def __str__(self):
@@ -34,7 +45,7 @@ class Conta(ABC):
         return self.__numero
 
     def validacao_valor(self, valor):
-        if not isfinite(valor) or valor <= 0 or round(valor, 2) != valor:
+        if not _numero_finito(valor) or valor <= 0 or round(valor, 2) != valor:
             raise ValueError("Valor inválido. Informe um valor positivo com até duas casas decimais.")
         return True
 
@@ -44,8 +55,19 @@ class Conta(ABC):
         return True
 
     def depositar(self, valor, tipo_transacao="DEPOSITO"):
+        self._validar_tipo_transacao(tipo_transacao)
+        self.__saldo = self._saldo_apos_deposito(valor)
+
+    def _validar_tipo_transacao(self, tipo_transacao):
+        if not isinstance(tipo_transacao, str) or not tipo_transacao.strip():
+            raise ValueError("Tipo de transação inválido.")
+
+    def _saldo_apos_deposito(self, valor):
         self.validacao_valor(valor)
-        self.__saldo = round(self.__saldo + valor, 2)
+        saldo = self.__saldo + valor
+        if not _numero_finito(saldo):
+            raise ValueError("Saldo fora do limite numérico.")
+        return round(saldo, 2)
 
     @abstractmethod
     def sacar(self, valor, tipo_transacao="SAQUE"):
@@ -57,10 +79,22 @@ class Conta(ABC):
     def transferencia_pix(self, valor, conta_destino):
         return self._transferir(valor, conta_destino, "PIX_ENVIADO", "PIX_RECEBIDO")
 
-    def _transferir(self, valor, conta_destino, tipo_saida, tipo_entrada):
+    def pode_sacar(self, valor):
+        self.validacao_valor(valor)
+        return valor <= self.getSaldo
+
+    def validar_transferencia(self, valor, conta_destino):
+        if not isinstance(conta_destino, Conta):
+            raise ValueError("Conta de destino inválida.")
         if self.numero == conta_destino.numero:
             raise ValueError("As contas de origem e destino são a mesma.")
-        self.validacao_valor(valor)
+        # Confere se o destino pode receber antes de debitar a origem.
+        conta_destino._saldo_apos_deposito(valor)
+        return self.pode_sacar(valor)
+
+    def _transferir(self, valor, conta_destino, tipo_saida, tipo_entrada):
+        if not self.validar_transferencia(valor, conta_destino):
+            return False
         if not self.sacar(valor, tipo_saida):
             return False
         conta_destino.depositar(valor, tipo_entrada)
@@ -79,7 +113,7 @@ class ContaCorrente(Conta):
 
     def __init__(self, numero, saldo, tarifaMensal=0.0, agencia=None):
         super().__init__(numero, saldo, agencia)
-        if not isfinite(tarifaMensal) or tarifaMensal < 0 or round(tarifaMensal, 2) != tarifaMensal:
+        if not _numero_finito(tarifaMensal) or tarifaMensal < 0 or round(tarifaMensal, 2) != tarifaMensal:
             raise ValueError("Tarifa mensal inválida.")
         self._limiteChequeEspecial = 200.0
         self._tarifaMensal = tarifaMensal
@@ -93,16 +127,20 @@ class ContaCorrente(Conta):
         self.transacoes.append(Transacao(tipo, valor, data = date.today().isoformat()))
         
     def depositar(self, valor, tipo_transacao="DEPOSITO"):
-        super().depositar(valor)
+        super().depositar(valor, tipo_transacao)
         self._registrar(tipo_transacao, valor)
 
     def validacao_saida(self, valor):
         return valor <= self.getSaldo
 
+    def pode_sacar(self, valor):
+        self.validacao_valor(valor)
+        return valor <= round(self.getSaldo + self._limiteChequeEspecial, 2)
+
     def _debitar(self, valor):
         if self.validacao_saida(valor):
             self.getSaldo = round(self.getSaldo - valor, 2)
-        elif round(self.getSaldo + self._limiteChequeEspecial, 2) >= valor:
+        elif self.pode_sacar(valor):
             self._limiteChequeEspecial = round(self._limiteChequeEspecial - (valor - self.getSaldo), 2)
             self.getSaldo = 0.0
         else:
@@ -112,6 +150,7 @@ class ContaCorrente(Conta):
     def sacar(self, valor, tipo_transacao="SAQUE"):
         try:
             self.validacao_valor(valor)
+            self._validar_tipo_transacao(tipo_transacao)
         except (ValueError, TypeError):
             return False
 
@@ -161,7 +200,7 @@ class ContaPoupanca(Conta):
 
     @taxa_rendimento.setter
     def taxa_rendimento(self, valor):
-        if isinstance(valor, bool) or not isinstance(valor, (int, float)) or not isfinite(valor) or valor < 0:
+        if not _numero_finito(valor) or valor < 0:
             raise ValueError("Taxa de rendimento inválida.")
         self._taxa_rendimento = valor
 
@@ -192,7 +231,7 @@ class ContaPoupanca(Conta):
             raise ValueError("Quantidade de meses inválida.")
 
     def depositar(self, valor, tipo_transacao="DEPOSITO"):
-        super().depositar(valor)
+        super().depositar(valor, tipo_transacao)
         self.getSaldo = round(self.getSaldo, 2)
         self._registrar(tipo_transacao, valor)
 
@@ -201,6 +240,7 @@ class ContaPoupanca(Conta):
         que o saldo (a poupança nunca fica negativa e não tem cheque especial)."""
         try:
             self.validacao_valor(valor)
+            self._validar_tipo_transacao(tipo_transacao)
             self.validacao_saida(valor)
         except (ValueError, TypeError):
             return False
@@ -256,10 +296,8 @@ class Transacao:
 
     def __init__(self, tipo, valor, data=None):
         self._tipo = tipo.upper().strip()
-        if self._tipo in {"PAGAMENTO", "PIX_ENVIADO", "SAQUE", "TARIFA"}:
-            self._valor = -abs(valor)
-        else:
-            self._valor = valor
+        # O tipo indica o sentido da operação. O valor mantém o sinal recebido.
+        self._valor = valor
         self._data = data if data is not None else date.today().isoformat()
     def __str__(self):
         return f"[{self._data}] {self._tipo}: R$ {self._valor:.2f}"

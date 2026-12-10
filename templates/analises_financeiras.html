@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+
+{% block conteudo %}
+<section class="titulo-pagina">
+    <h2>Análises financeiras</h2>
+    <p>Agência {{ agencia.numero }} — {{ agencia.nome }}</p>
+    <div class="acoes-pagina">
+        <a href="{{ url_for('pagina_agencia') }}" class="botao botao-secundario">Trocar de agência</a>
+        <a href="{{ url_for('pagina_relatorios') }}" class="botao botao-secundario">Voltar aos relatórios</a>
+    </div>
+</section>
+
+<form method="post" class="formulario">
+    <div class="grupo-formulario">
+        <label for="cpf">CPF do cliente</label>
+        <input type="text" id="cpf" name="cpf" inputmode="numeric" value="{{ cpf|cpf }}" required>
+    </div>
+    <div class="acoes-formulario">
+        <button type="submit" class="botao">Consultar patrimônio</button>
+    </div>
+</form>
+
+{% if mensagem %}
+<p class="mensagem" role="status">{{ mensagem }}</p>
+{% endif %}
+
+{% if cliente %}
+<section class="secao-informacoes">
+    <h2>Patrimônio atual de {{ cliente.nome }}</h2>
+    {% if patrimonio %}
+    {% if pizza %}
+    <div data-grafico='{{ pizza|tojson }}' role="group" aria-label="Distribuição dos saldos entre as contas"></div>
+    {% else %}
+    <p>O saldo das contas não permite apresentar uma distribuição em pizza.</p>
+    {% endif %}
+    {% if patrimonio|length == 1 %}
+    <p>O cliente possui uma única conta.</p>
+    {% endif %}
+    <div class="tabela-container">
+        <table>
+            <thead><tr><th scope="col">Conta</th><th scope="col">Saldo atual</th></tr></thead>
+            <tbody>
+                {% for identificacao, saldo in patrimonio %}
+                <tr><td>{{ identificacao }}</td><td>{{ saldo|moeda }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p>O cliente não possui contas cadastradas.</p>
+    {% endif %}
+</section>
+
+{% if patrimonio %}
+<form method="post" class="formulario">
+    <input type="hidden" name="cpf" value="{{ cpf }}">
+    <div class="grupo-formulario">
+        <label for="numero_conta">Conta para consultar movimentações e saldo</label>
+        <select id="numero_conta" name="numero_conta" required>
+            {% for opcao in cliente.get_contas() %}
+            <option value="{{ opcao.numero }}"{% if opcao == conta %} selected{% endif %}>
+                {{ opcao.tipo_conta() }} {{ opcao.numero }}
+            </option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="acoes-formulario">
+        <button type="submit" class="botao">Analisar conta</button>
+    </div>
+</form>
+{% endif %}
+{% endif %}
+
+{% if analise %}
+<section class="secao-informacoes">
+    <h2>Movimentação mensal</h2>
+    <p>{{ conta.tipo_conta() }} {{ conta.numero }}{% if analise.periodo %} · {{ analise.periodo[0].strftime("%d/%m/%Y") }} a {{ analise.periodo[1].strftime("%d/%m/%Y") }}{% endif %}</p>
+    {% if barras %}
+    <div data-grafico='{{ barras|tojson }}' role="group" aria-label="Entradas e saídas por mês"></div>
+    {% else %}
+    <p>Nenhuma movimentação classificável no histórico desta conta.</p>
+    {% endif %}
+    {% if analise.lancamentos_omitidos %}
+    <p>Lançamentos omitidos das barras por falta de data válida ou de classificação: {{ analise.lancamentos_omitidos }}.</p>
+    {% endif %}
+</section>
+
+<section class="secao-informacoes">
+    <h2>Evolução do saldo e tendência</h2>
+    <p>{{ conta.tipo_conta() }} {{ conta.numero }}{% if analise.periodo %} · {{ analise.periodo[0].strftime("%d/%m/%Y") }} a {{ analise.periodo[1].strftime("%d/%m/%Y") }}{% endif %}</p>
+    {% if linha %}
+    <p>Saldo estimado antes do primeiro lançamento: {{ analise.saldo_inicial|moeda }}. O cálculo subtrai do saldo atual o resultado líquido dos lançamentos e reúne os movimentos de cada data no saldo de fechamento do dia.</p>
+    <div data-grafico='{{ linha|tojson }}' role="group" aria-label="Saldo diário reconstruído e linha de tendência, quando disponível"></div>
+    {% if analise.tendencia %}
+    <p>Tendência {{ analise.tendencia.direcao }}. Inclinação: {{ (analise.tendencia.inclinacao|round(2) or 0)|moeda }} por dia.</p>
+    <p>A regressão por mínimos quadrados usa os dias decorridos desde o primeiro lançamento e o saldo reconstruído em reais. A inclinação indica a variação diária da reta, que descreve somente o período observado. A tendência é considerada aproximadamente estável quando a inclinação arredonda para zero centavos por dia.</p>
+    {% else %}
+    <p>São necessárias pelo menos duas datas distintas para calcular a tendência.</p>
+    {% endif %}
+    {% else %}
+    <p>{{ analise.motivo_sem_serie }}</p>
+    {% endif %}
+</section>
+{% endif %}
+
+{% if pizza or barras or linha %}
+<script src="{{ url_for('biblioteca_plotly') }}"></script>
+<script>
+    for (const painel of document.querySelectorAll("[data-grafico]")) {
+        const grafico = JSON.parse(painel.dataset.grafico);
+        Plotly.newPlot(painel, grafico.data, grafico.layout, {responsive: true, displaylogo: false});
+    }
+</script>
+{% endif %}
+{% endblock %}

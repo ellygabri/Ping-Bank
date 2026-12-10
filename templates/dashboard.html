@@ -4,15 +4,19 @@
 
 <section class="titulo-pagina">
 
-    <h2>Dashboard Financeiro</h2>
+    <h2>Dashboard financeiro da agência selecionada</h2>
+    <p>Agência {{ agencia.numero }} — {{ agencia.nome }}</p>
 
-    <p>
-
-        Visão geral das informações financeiras do PING BANK
-
-    </p>
+    <div class="acoes-pagina">
+        <a href="{{ url_for('pagina_agencia') }}" class="botao botao-secundario">Trocar de agência</a>
+        <a href="{{ url_for('relatorio_banco_w') }}" class="botao">Relatório geral do banco</a>
+    </div>
 
 </section>
+
+{% if resumo.quantidade_contas == 0 %}
+<p>Nenhuma conta cadastrada nesta agência.</p>
+{% endif %}
 
 <section class="cards-dashboard">
 
@@ -22,7 +26,7 @@
 
         <p class="valor-card">
 
-            {{ quantidade_clientes }}
+            {{ resumo.quantidade_clientes }}
 
         </p>
 
@@ -34,7 +38,7 @@
 
         <p class="valor-card">
 
-            {{ quantidade_contas }}
+            {{ resumo.quantidade_contas }}
 
         </p>
 
@@ -46,7 +50,7 @@
 
         <p class="valor-card">
 
-            R$ {{"%.2f"|format(montante_total)}}
+            {{ resumo.montante_total|moeda }}
 
         </p>
 
@@ -58,7 +62,7 @@
 
         <p class="valor-card">
 
-            R$ {{"%.2f"|format(maior_saldo)}}
+            {{ resumo.maior_saldo|moeda }}
         </p>
 
     </div>
@@ -69,7 +73,7 @@
 
         <p class="valor-card">
 
-            R$ {{"%.2f"|format(menor_saldo)}}
+            {{ resumo.menor_saldo|moeda }}
 
         </p>
 
@@ -81,7 +85,7 @@
 
         <p class="valor-card">
 
-            R$ {{"%.2f"|format(saldo_medio)}}
+            {{ resumo.saldo_medio|moeda }}
 
         </p>
 
@@ -91,7 +95,7 @@
 
 <section class="secao-informacoes">
 
-    <h2>Contas por tipo</h2>
+    <h2>Contas por tipo na agência</h2>
 
     <div class="tabela-container">
 
@@ -119,13 +123,13 @@
 
                     <td>
 
-                        {{ quantidade_corrente }}
+                        {{ resumo.quantidade_corrente }}
 
                     </td>
 
                     <td>
 
-                        R$ {{"%.2f"|format(montante_corrente)}}
+                        {{ resumo.montante_corrente|moeda }}
 
                     </td>
 
@@ -137,13 +141,13 @@
 
                     <td>
 
-                        {{ quantidade_poupanca }}
+                        {{ resumo.quantidade_poupanca }}
 
                     </td>
 
                     <td>
 
-                        R$ {{"%.2f"|format(montante_poupanca)}}
+                        {{ resumo.montante_poupanca|moeda }}
 
                     </td>
 

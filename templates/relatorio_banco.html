@@ -6,11 +6,19 @@
     <h2>Relatório geral do banco</h2>
 
     <p>
-        Informações gerais e financeiras do PING BANK.
+        Indicadores consolidados do banco inteiro.
     </p>
 </section>
 
 <section class="cards-dashboard">
+
+    <div class="card">
+        <h3>Agências</h3>
+
+        <p class="valor-card">
+            {{ resumo.quantidade_agencias }}
+        </p>
+    </div>
 
     <div class="card">
         <h3>Clientes</h3>
@@ -32,7 +40,7 @@
         <h3>Saldo total</h3>
 
         <p class="valor-card">
-            R$ {{ "%.2f"|format(resumo.montante_total) }}
+            {{ resumo.montante_total|moeda }}
         </p>
     </div>
 
@@ -40,7 +48,7 @@
         <h3>Maior saldo</h3>
 
         <p class="valor-card">
-            R$ {{ "%.2f"|format(resumo.maior_saldo) }}
+            {{ resumo.maior_saldo|moeda }}
         </p>
     </div>
 
@@ -48,7 +56,7 @@
         <h3>Menor saldo</h3>
 
         <p class="valor-card">
-            R$ {{ "%.2f"|format(resumo.menor_saldo) }}
+            {{ resumo.menor_saldo|moeda }}
         </p>
     </div>
 
@@ -56,7 +64,7 @@
         <h3>Saldo médio</h3>
 
         <p class="valor-card">
-            R$ {{ "%.2f"|format(resumo.saldo_medio) }}
+            {{ resumo.saldo_medio|moeda }}
         </p>
         
     </div>
@@ -65,7 +73,7 @@
 
 <section class="secao-informacoes">
 
-    <h2>Contas por tipo</h2>
+    <h2>Contas por tipo no banco</h2>
 
     <div class="tabela-container">
 
@@ -87,7 +95,7 @@
                     <td>Corrente</td>
                     <td>{{ resumo.quantidade_corrente }}</td>
                     <td>
-                        R$ {{ "%.2f"|format(resumo.montante_corrente) }}
+                        {{ resumo.montante_corrente|moeda }}
                     </td>
                 </tr>
 
@@ -95,7 +103,7 @@
                     <td>Poupança</td>
                     <td>{{ resumo.quantidade_poupanca }}</td>
                     <td>
-                        R$ {{ "%.2f"|format(resumo.montante_poupanca) }}
+                        {{ resumo.montante_poupanca|moeda }}
                     </td>
                 </tr>
 
@@ -108,6 +116,7 @@
 </section>
 
 <div class="acoes-formulario">
+    <a href="{{ url_for('dashboard') }}" class="botao">Dashboard da agência selecionada</a>
     <a href="{{ url_for('pagina_relatorios') }}" class="botao botao-secundario">
         Voltar
     </a>

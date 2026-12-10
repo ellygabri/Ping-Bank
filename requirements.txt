@@ -1,1 +1,2 @@
 Flask #necessário para rodar a aplicação web
+plotly #necessário para os gráficos
